@@ -74,7 +74,7 @@ h1, h2, h3, .anton {
 
 h1 { font-size: clamp(44px, 6vw, 76px); line-height: 1.08; text-wrap: balance; }
 h2 { font-size: clamp(38px, 4.6vw, 60px); line-height: 1.1; text-wrap: balance; }
-h3, .judul-kartu { font-size: 28px; line-height: 1.15; }
+h3 { font-size: 28px; line-height: 1.15; }
 
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .papan :focus-visible { outline-color: var(--mustard); }
@@ -91,7 +91,6 @@ h3, .judul-kartu { font-size: 28px; line-height: 1.15; }
 .aksen { color: var(--orange); }
 .redup { color: var(--muted); }
 .kecil { font-size: 14px; }
-.tebal { font-weight: 700; }
 
 .wadah {
     width: 100%;
