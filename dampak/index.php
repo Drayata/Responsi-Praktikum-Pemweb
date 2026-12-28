@@ -77,8 +77,8 @@ try {
 }
 
 // Tinggi batang dihitung terhadap bulan terbanyak, minimal 1 supaya tidak membagi dengan nol
-$porsi_terbanyak = max(1, ...array_column($chart_data, 'porsi'));
-$pesanan_terbanyak = max(1, ...array_column($kategori_stats, 'total_pesanan'));
+$porsi_terbanyak = max([1, ...array_column($chart_data, 'porsi')]);
+$pesanan_terbanyak = max([1, ...array_column($kategori_stats, 'total_pesanan')]);
 $ringkasan_grafik = implode(', ', array_map(fn($d) => BULAN[$d['bulan']] . ' ' . $d['porsi'], $chart_data)) . ' porsi';
 
 require_once __DIR__ . '/../includes/header.php';
