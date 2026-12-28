@@ -86,6 +86,7 @@ Permasalahan yang diangkat:
 | **Frontend** | HTML5, CSS3 (Custom Properties, Flexbox, Grid), Vanilla ES6 JavaScript |
 | **Font** | Anton dan Plus Jakarta Sans, disimpan di `assets/fonts/` (lisensi OFL) |
 | **Ikon & Ilustrasi** | Inline SVG dan berkas SVG di `assets/img/` |
+| **Foto hero** | Domain publik (USAID Indonesia): [A successful shop owner](https://commons.wikimedia.org/wiki/File:A_successful_shop_owner.jpg) dan [Clean neighborhoods](https://commons.wikimedia.org/wiki/File:Clean_neighborhoods_(40737027912).jpg), dipotong mengikuti bentuk huruf di `assets/img/huruf-*.svg` |
 | **Web Server** | Apache (via XAMPP) |
 | **Password Hashing** | `password_hash()` / `password_verify()` (BCRYPT) |
 | **Session** | PHP `$_SESSION` untuk auth & flash message |
