@@ -484,6 +484,7 @@ input[type=file]::file-selector-button {
 .tabel tr > :last-child { padding-right: 28px; }
 .tabel tbody tr:last-child > * { border-bottom: 0; }
 .tabel strong { font-weight: 700; }
+.tabel tbody th { min-width: 200px; }
 .tabel tbody th strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
 .tabel .batang { min-width: 120px; margin-top: 6px; background: var(--line-soft); }
 .tabel .jam { font-family: var(--anton); font-size: 24px; line-height: 1.2; letter-spacing: .01em; }
@@ -679,7 +680,7 @@ input[type=file]::file-selector-button {
 .fakta { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 26px 0; padding: 20px 0; border-block: 1.5px solid var(--line); color: var(--muted); }
 .fakta .anton { font-size: 44px; line-height: 1.2; color: var(--ink); }
 .fakta .batas-besar { color: var(--rust); }
-.jumlah { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.jumlah { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .jumlah label { font-weight: 700; }
 .jumlah > div { display: flex; align-items: center; gap: 6px; }
 .jumlah button { width: 52px; height: 52px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: transparent; font-size: 24px; line-height: 1; }
@@ -791,7 +792,7 @@ input[type=file]::file-selector-button {
     .tabel-donasi thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .tabel-donasi tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 10px; }
     .tabel-donasi tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 18px 16px; padding: 20px; border-radius: 28px; background: var(--white); }
-    .tabel-donasi tbody tr > * { width: auto; padding: 0; border: 0; }
+    .tabel-donasi tbody tr > :nth-child(n) { width: auto; padding: 0; border: 0; }
     .tabel-donasi tbody th { grid-column: 1 / -1; align-self: start; }
     .tabel-donasi tbody td:nth-child(2) { max-width: 160px; }
     .tabel-donasi tbody td:nth-child(3) { text-align: right; }
@@ -799,6 +800,8 @@ input[type=file]::file-selector-button {
     .tabel-donasi .jam { font-size: 26px; }
     .tabel-donasi tbody td:nth-child(4), .tabel-donasi tbody td:nth-child(5) { align-self: center; }
     .tabel-donasi .aksi { flex-wrap: wrap; justify-content: flex-end; }
+    /* saat bertanya, tombol Ubah disembunyikan supaya muat di samping status */
+    .tabel-donasi .aksi:has(.konfirmasi:not([hidden])) > a { display: none; }
 }
 
 .donasi-susun { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
@@ -844,6 +847,7 @@ input[type=file]::file-selector-button {
 .kotak-ringkasan .label-kartu { letter-spacing: 0; text-transform: none; }
 .kotak-ringkasan .anton { font-size: 80px; line-height: 1.1; }
 .kotak-ringkasan p { margin-top: 8px; font-size: 15px; }
+@media (max-width: 600px) { .kotak-ringkasan { justify-content: flex-start; } }
 a.kotak-ringkasan .label-kartu { text-decoration: underline transparent; text-underline-offset: 4px; }
 a.kotak-ringkasan:hover .label-kartu { text-decoration-color: currentColor; }
 .status-pesanan { margin-top: 12px; }
