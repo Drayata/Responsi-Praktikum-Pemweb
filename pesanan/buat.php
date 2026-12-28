@@ -94,7 +94,15 @@ if ($donasi) {
 
         try {
             // Generate kode pesanan unik
-            $kode_pesanan = 'BP-' . str_pad(rand(1000, 9999), 4, '0', STR_PAD_LEFT);
+            // shortcut: hanya 9000 kode, tambah digitnya kalau pesanan sudah ribuan
+            $cek_kode = $pdo->prepare("SELECT COUNT(*) FROM pesanan WHERE kode_pesanan = ?");
+            for ($i = 0; $i < 50; $i++) {
+                $kode_pesanan = 'BP-' . random_int(1000, 9999);
+                $cek_kode->execute([$kode_pesanan]);
+                if ((int)$cek_kode->fetchColumn() === 0) {
+                    break;
+                }
+            }
 
             // Transaksi: stok berkurang DAN pesanan tersimpan, atau batal dua-duanya
             $pdo->beginTransaction();

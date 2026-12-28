@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
 
             $allowed_ext = ['jpg', 'jpeg', 'png', 'webp'];
-            if (!in_array($ext, $allowed_ext)) {
+            if (!in_array($ext, $allowed_ext) || !@getimagesize($file_tmp)) { // isinya juga harus gambar
                 $error = 'Format file foto harus JPG, PNG, atau WEBP!';
             } elseif ($file_size > 3 * 1024 * 1024) {
                 $error = 'Ukuran file foto maksimal 3 MB!';
