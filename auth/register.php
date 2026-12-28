@@ -1,6 +1,5 @@
 <?php
 // auth/register.php
-$root_path = base_url('');
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 
@@ -15,7 +14,8 @@ $nama = '';
 $email = '';
 $no_hp = '';
 $alamat = '';
-$role = 'penerima';
+// Tombol "Jadi penyedia" di beranda membuka halaman ini dengan ?role=penyedia
+$role = ($_GET['role'] ?? '') === 'penyedia' ? 'penyedia' : 'penerima';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nama = trim($_POST['nama'] ?? '');
@@ -58,71 +58,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$page_title = 'Daftar Akun';
+// Pilihan peran: judul, keterangan, label nama, contoh nama
+$peran_list = [
+    'penerima' => ['Menerima makanan', 'Untuk warga, mahasiswa, panti, dan komunitas.', 'Nama lengkap', 'Misalnya Budi Santoso'],
+    'penyedia' => ['Membagikan makanan', 'Untuk restoran, katering, toko roti, dan rumah tangga.', 'Nama usaha atau dapur', 'Misalnya Katering Sari Boga'],
+];
+$peran_terpilih = $peran_list[$role] ?? $peran_list['penerima'];
+
+$page_title = 'Buat Akun';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="wrap">
-    <div class="card-box auth-container">
-        <div class="form-header">
-            <h2>Daftar BagiPangan</h2>
-            <p>Bergabung bersama gerakan penyelamatan makanan surplus</p>
-        </div>
-
-        <?php if (!empty($error)): ?>
-            <div class="alert alert-danger">
-                <?= htmlspecialchars($error) ?>
-            </div>
-        <?php endif; ?>
+<div class="wadah akun-susun">
+    <section class="kartu akun-form lebar">
+        <h1>Buat akun</h1>
+        <p>Sudah punya akun? <a href="login.php">Masuk di sini</a></p>
 
         <form method="POST" action="register.php">
-            <div class="form-group">
-                <label for="nama">Nama Lengkap / Nama Usaha</label>
-                <input type="text" id="nama" name="nama" class="form-control" placeholder="Contoh: Katering Sari Boga / Budi" value="<?= htmlspecialchars($nama) ?>" required>
-            </div>
-
-            <div class="form-group">
-                <label for="email">Alamat Email</label>
-                <input type="email" id="email" name="email" class="form-control" placeholder="nama@email.com" value="<?= htmlspecialchars($email) ?>" required>
-            </div>
-
-            <div class="form-group">
-                <label for="no_hp">Nomor HP / WhatsApp</label>
-                <input type="text" id="no_hp" name="no_hp" class="form-control" placeholder="08xxxxxxxxxx" value="<?= htmlspecialchars($no_hp) ?>" required>
-            </div>
-
-            <div class="form-group">
-                <label for="role">Daftar Sebagai</label>
-                <select id="role" name="role" class="form-control" required>
-                    <option value="penerima" <?= $role === 'penerima' ? 'selected' : '' ?>>Penerima Makanan (Warga / Mahasiswa / Panti)</option>
-                    <option value="penyedia" <?= $role === 'penyedia' ? 'selected' : '' ?>>Penyedia Makanan (Resto / Kafe / Katering / Toko Roti)</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label for="alamat">Alamat Lengkap</label>
-                <textarea id="alamat" name="alamat" class="form-control" rows="3" placeholder="Alamat penjemputan donasi atau domisili kamu" required><?= htmlspecialchars($alamat) ?></textarea>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="password">Kata Sandi</label>
-                    <input type="password" id="password" name="password" class="form-control" placeholder="Minimal 6 karakter" required>
+            <fieldset>
+                <legend class="label-form">Saya ingin</legend>
+                <div class="peran">
+                    <?php foreach ($peran_list as $nilai => [$judul_peran, $keterangan, $label, $contoh]): ?>
+                        <label class="pilihan">
+                            <input type="radio" name="role" value="<?= $nilai ?>" data-label="<?= $label ?>" data-contoh="<?= $contoh ?>" <?= $role === $nilai ? 'checked' : '' ?> required>
+                            <span class="anton"><?= $judul_peran ?></span>
+                            <span><?= $keterangan ?></span>
+                        </label>
+                    <?php endforeach; ?>
                 </div>
-                <div class="form-group">
-                    <label for="password_confirm">Ulangi Kata Sandi</label>
-                    <input type="password" id="password_confirm" name="password_confirm" class="form-control" placeholder="Ketik ulang sandi" required>
+            </fieldset>
+            <div class="kisi-daftar">
+                <div class="kolom selebar">
+                    <label for="nama" id="labelNama"><?= $peran_terpilih[2] ?></label>
+                    <input type="text" id="nama" name="nama" class="masukan" maxlength="100" autocomplete="name" placeholder="<?= $peran_terpilih[3] ?>" value="<?= htmlspecialchars($nama) ?>" required>
                 </div>
-            </div>
-
-            <div style="margin-top: 10px;">
-                <button type="submit" class="btn fill" style="width: 100%; padding: 14px;">Daftar Sekarang</button>
+                <div class="kolom">
+                    <label for="email">Alamat email</label>
+                    <input type="email" id="email" name="email" class="masukan" maxlength="100" autocomplete="email" placeholder="nama@email.com" value="<?= htmlspecialchars($email) ?>" required>
+                </div>
+                <div class="kolom">
+                    <label for="no_hp">Nomor WhatsApp</label>
+                    <input type="tel" id="no_hp" name="no_hp" class="masukan" maxlength="20" autocomplete="tel" placeholder="08xxxxxxxxxx" value="<?= htmlspecialchars($no_hp) ?>" required>
+                </div>
+                <div class="kolom selebar">
+                    <label for="alamat">Alamat lengkap</label>
+                    <textarea id="alamat" name="alamat" class="masukan" rows="2" autocomplete="street-address" placeholder="Nama jalan, nomor, dan patokan" required><?= htmlspecialchars($alamat) ?></textarea>
+                </div>
+                <div class="kolom">
+                    <label for="password">Kata sandi</label>
+                    <input type="password" id="password" name="password" class="masukan" minlength="6" autocomplete="new-password" aria-describedby="cekSandi" required>
+                </div>
+                <div class="kolom">
+                    <label for="password_confirm">Ulangi kata sandi</label>
+                    <input type="password" id="password_confirm" name="password_confirm" class="masukan" autocomplete="new-password" aria-describedby="cekSandi" required>
+                </div>
+                <p id="cekSandi" class="status-sandi selebar" role="status" data-cek-sandi="password,password_confirm">Kata sandi minimal 6 karakter.</p>
+                <button type="submit" class="btn btn-oranye selebar">Daftar sekarang</button>
             </div>
         </form>
-
-        <div style="text-align: center; margin-top: 24px; font-size: 13px; color: var(--muted);">
-            Sudah punya akun? <a href="login.php" style="color: var(--orange); font-weight: 600;">Masuk di sini</a>
-        </div>
+    </section>
+    <div class="akun-gambar">
+        <img src="<?= aset('img/makan-bersama.svg') ?>" alt="">
+        <p class="anton">Dari dapur mereka<br>ke piringmu</p>
     </div>
 </div>
 

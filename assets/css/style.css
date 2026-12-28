@@ -187,6 +187,7 @@ h3, .judul-kartu { font-size: 28px; line-height: 1.15; }
 
 .kosong { padding: 56px 24px; text-align: center; }
 .kosong h2, .kosong h3 { font-size: 28px; line-height: 1.15; }
+.kosong-hari-ini { margin-top: 28px; }
 .kosong p { margin: 8px 0 24px; color: var(--muted); }
 
 /* Batang porsi dan persentase. Lebarnya dari --isi. */
@@ -522,7 +523,7 @@ input[type=file]::file-selector-button {
     padding: 28px 32px;
 }
 .saring-jam label { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-weight: 700; }
-.saring-jam output { font-size: 44px; line-height: 1; text-align: right; }
+.saring-jam output { font-size: clamp(34px, 9vw, 44px); line-height: 1; white-space: nowrap; }
 .saring-jam input { width: 100%; height: 44px; margin: 4px 0 0; accent-color: var(--orange); cursor: pointer; }
 .saring-ujung { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
 .saring .chip-baris { margin-top: 14px; }
@@ -534,6 +535,8 @@ input[type=file]::file-selector-button {
 .makanan-isi { flex: 1; display: flex; flex-direction: column; padding: 20px 16px 14px; }
 .makanan-kepala { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .makanan-kepala h2, .makanan-kepala h3 { flex: 1; min-width: 0; font-size: 28px; line-height: 1.15; text-wrap: wrap; }
+/* Nama yang sangat panjang dipotong di kartu, lengkapnya ada di halaman pesan */
+.kisi-makanan h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .makanan-isi > p { margin: 6px 0 20px; color: var(--muted); overflow-wrap: anywhere; }
 .makanan-kaki { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .makanan-porsi { flex: 1; min-width: 0; font-size: 15px; }
