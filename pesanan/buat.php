@@ -61,15 +61,12 @@ $porsi_tersisa = 0;
 if ($donasi_id > 0) {
     $stmt = $pdo->prepare("
         SELECT d.*, k.nama_kategori, k.slug, u.nama AS nama_penyedia, u.alamat AS alamat_penyedia,
-               COALESCE(ROUND(AVG(ul.rating), 1), 0) AS avg_rating,
-               COUNT(ul.id) AS review_count
+               (SELECT COALESCE(ROUND(AVG(rating), 1), 0) FROM ulasan WHERE donasi_id = d.id) AS avg_rating,
+               (SELECT COUNT(*) FROM ulasan WHERE donasi_id = d.id) AS review_count
         FROM donasi d
         JOIN kategori k ON d.kategori_id = k.id
         JOIN users u ON d.user_id = u.id
-        LEFT JOIN pesanan p ON p.donasi_id = d.id AND p.status = 'selesai'
-        LEFT JOIN ulasan ul ON ul.pesanan_id = p.id
         WHERE d.id = ? AND d.status = 'tersedia' AND d.batas_waktu > NOW()
-        GROUP BY d.id, k.nama_kategori, k.slug, u.nama, u.alamat
     ");
     $stmt->execute([$donasi_id]);
     $donasi = $stmt->fetch();
