@@ -676,6 +676,7 @@ input[type=file]::file-selector-button {
 
 .pesan-makanan h1 { font-size: clamp(40px, 4.6vw, 60px); }
 .pesan-makanan h1 + p { margin-top: 8px; font-size: 17px; }
+.kondisi { margin-top: 14px; }
 .fakta { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 26px 0; padding: 20px 0; border-block: 1.5px solid var(--line); color: var(--muted); }
 .fakta .anton { font-size: 44px; line-height: 1.2; color: var(--ink); }
 .fakta .batas-besar { color: var(--rust); }
@@ -704,7 +705,9 @@ input[type=file]::file-selector-button {
 .panel-hasil { max-width: 808px; margin-inline: auto; padding: clamp(48px, 5.4vw, 74px) 24px; border-radius: 28px; text-align: center; }
 .panel-hasil.latar-mustard { background: var(--mustard); padding-block: clamp(56px, 6.4vw, 88px); }
 .panel-hasil h1.judul-kecil { font-family: var(--jakarta); font-size: 21px; font-weight: 800; line-height: 1.4; letter-spacing: 0; text-transform: none; }
-.panel-hasil .kode { font-size: clamp(88px, 15vw, 192px); line-height: 1.15; }
+.panel-hasil h1 + p { margin-top: 10px; }
+.panel-hasil h1.judul-kecil + p { margin-top: 6px; }
+.panel-hasil .kode { font-size: clamp(88px, 14.4vw, 184px); line-height: 1.15; }
 .panel-hasil .rincian { margin-bottom: 28px; font-size: 18px; }
 .panel-hasil .baris-tombol { justify-content: center; }
 

@@ -17,7 +17,8 @@ function kirim_notifikasi($pdo, $user_id, $judul, $pesan, $link = null) {
             INSERT INTO notifikasi (user_id, judul, pesan, link, is_read, created_at)
             VALUES (?, ?, ?, ?, 0, NOW())
         ");
-        return $stmt->execute([$user_id, $judul, $pesan, $link]);
+        // Kolom judul hanya 100 karakter, sedangkan nama makanan bisa 150
+        return $stmt->execute([$user_id, mb_strimwidth($judul, 0, 100, '...'), $pesan, $link]);
     } catch (PDOException $e) {
         error_log("Notifikasi gagal: " . $e->getMessage());
         return false;

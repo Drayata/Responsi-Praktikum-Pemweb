@@ -2,8 +2,8 @@
 // profil/ganti-password.php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
-$root_path = base_url('');
 require_login();
 
 $user_id = $_SESSION['user_id'];
@@ -42,42 +42,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $page_title = 'Ganti Kata Sandi';
-require_once __DIR__ . '/../includes/header.php';
+$judul = ['Ganti', 'kata sandi'];
+require_once path_header();
 ?>
 
-<div class="wrap">
-    <div class="page-header">
-        <h1>Ganti Kata Sandi</h1>
-        <a href="index.php" class="btn">Kembali ke Profil</a>
-    </div>
-
-    <div class="card-box" style="max-width: 480px; margin: 0 auto;">
-        <?php if (!empty($error)): ?>
-            <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
-        <?php endif; ?>
-
-        <form method="POST" action="ganti-password.php">
-            <div class="form-group">
-                <label for="current_password">Kata Sandi Saat Ini</label>
-                <input type="password" id="current_password" name="current_password" class="form-control" placeholder="Masukkan kata sandi lama" required>
-            </div>
-
-            <div class="form-group">
-                <label for="new_password">Kata Sandi Baru</label>
-                <input type="password" id="new_password" name="new_password" class="form-control" placeholder="Minimal 6 karakter" required>
-            </div>
-
-            <div class="form-group">
-                <label for="confirm_password">Konfirmasi Kata Sandi Baru</label>
-                <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Ketik ulang sandi baru" required>
-            </div>
-
-            <div style="display: flex; gap: 12px; margin-top: 24px;">
-                <button type="submit" class="btn fill" style="flex: 1; padding: 12px;">Perbarui Sandi</button>
-                <a href="index.php" class="btn" style="padding: 12px 24px;">Batal</a>
-            </div>
-        </form>
-    </div>
+<div class="wadah isi">
+    <form method="POST" action="ganti-password.php" class="kartu kartu-form sempit kisi-form">
+        <div class="kolom">
+            <label for="current_password">Kata sandi saat ini</label>
+            <input type="password" id="current_password" name="current_password" class="masukan" autocomplete="current-password" required>
+        </div>
+        <div class="kolom">
+            <label for="new_password">Kata sandi baru</label>
+            <input type="password" id="new_password" name="new_password" class="masukan" minlength="6" autocomplete="new-password" aria-describedby="cekSandi" required>
+        </div>
+        <div class="kolom">
+            <label for="confirm_password">Ulangi kata sandi baru</label>
+            <input type="password" id="confirm_password" name="confirm_password" class="masukan" autocomplete="new-password" aria-describedby="cekSandi" required>
+        </div>
+        <p id="cekSandi" class="status-sandi" role="status" data-cek-sandi="new_password,confirm_password">Minimal 6 karakter.</p>
+        <div class="baris-tombol">
+            <button type="submit" class="btn btn-oranye">Perbarui kata sandi</button>
+            <a href="index.php" class="btn btn-garis">Batal</a>
+        </div>
+    </form>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once path_footer(); ?>

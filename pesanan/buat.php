@@ -3,9 +3,55 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/notifikasi.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
-$root_path = base_url('');
-$page_title = 'Buat Pesanan | BagiPangan';
+$page_title = 'Buat Pesanan';
+$menu_aktif = 'makanan';
+
+// Hanya penerima yang boleh memesan.
+// Tamu diarahkan ke login, penyedia/admin ke halaman kelola donasi.
+require_role('penerima', base_url('donasi/riwayat.php'));
+$user = current_user();
+
+// Setelah pesanan dibuat, halaman dimuat ulang dengan ?berhasil=KODE untuk menampilkan kodenya
+if (isset($_GET['berhasil'])) {
+    $stmt = $pdo->prepare("
+        SELECT p.*, d.nama_makanan, d.batas_waktu, d.alamat_ambil, u.nama AS nama_penyedia
+        FROM pesanan p
+        JOIN donasi d ON p.donasi_id = d.id
+        JOIN users u ON d.user_id = u.id
+        WHERE p.kode_pesanan = ? AND p.user_id = ? AND p.status = 'menunggu'
+    ");
+    $stmt->execute([$_GET['berhasil'], $user['id']]);
+    $pesanan = $stmt->fetch();
+
+    if (!$pesanan) {
+        header('Location: ' . base_url('pesanan/riwayat.php'));
+        exit;
+    }
+
+    $page_title = 'Pesanan Berhasil';
+    require_once __DIR__ . '/../includes/header.php';
+    ?>
+    <div class="wadah isi">
+        <section class="panel-hasil latar-oranye">
+            <h1 class="judul-kecil">Pesanan berhasil dibuat</h1>
+            <p>Tunjukkan kode ini saat mengambil makanan.</p>
+            <div class="kode anton"><?= htmlspecialchars($pesanan['kode_pesanan']) ?></div>
+            <p class="rincian">
+                <strong><?= $pesanan['jumlah_porsi'] ?> porsi <?= htmlspecialchars($pesanan['nama_makanan']) ?></strong> di <?= htmlspecialchars($pesanan['nama_penyedia'] . ', ' . $pesanan['alamat_ambil']) ?>.<br>
+                Ambil sebelum <strong><?= batas_ambil($pesanan['batas_waktu']) ?></strong>.
+            </p>
+            <div class="baris-tombol">
+                <a href="<?= base_url('pesanan/riwayat.php') ?>" class="btn btn-hitam">Lihat pesanan saya</a>
+                <a href="<?= base_url('index.php#makanan') ?>" class="btn btn-garis">Cari makanan lain</a>
+            </div>
+        </section>
+    </div>
+    <?php
+    require_once __DIR__ . '/../includes/footer.php';
+    exit;
+}
 
 $donasi_id = $_GET['id'] ?? 0;
 $donasi = null;
@@ -14,7 +60,7 @@ $porsi_tersisa = 0;
 // Validasi donasi + rating ulasan
 if ($donasi_id > 0) {
     $stmt = $pdo->prepare("
-        SELECT d.*, k.nama_kategori, u.nama AS nama_penyedia, u.alamat AS alamat_penyedia,
+        SELECT d.*, k.nama_kategori, k.slug, u.nama AS nama_penyedia, u.alamat AS alamat_penyedia,
                COALESCE(ROUND(AVG(ul.rating), 1), 0) AS avg_rating,
                COUNT(ul.id) AS review_count
         FROM donasi d
@@ -23,7 +69,7 @@ if ($donasi_id > 0) {
         LEFT JOIN pesanan p ON p.donasi_id = d.id AND p.status = 'selesai'
         LEFT JOIN ulasan ul ON ul.pesanan_id = p.id
         WHERE d.id = ? AND d.status = 'tersedia' AND d.batas_waktu > NOW()
-        GROUP BY d.id, k.nama_kategori, u.nama, u.alamat
+        GROUP BY d.id, k.nama_kategori, k.slug, u.nama, u.alamat
     ");
     $stmt->execute([$donasi_id]);
     $donasi = $stmt->fetch();
@@ -33,30 +79,44 @@ if ($donasi_id > 0) {
     }
 }
 
-// Cek role penerima
 if ($donasi) {
-    $user = current_user();
-    if (!$user['role'] === 'penerima') {
-        $_SESSION['flash_error'] = 'Kamu harus memiliki akun penerima untuk memesan makanan.';
-        header('Location: ' . $root_path . '/index.php#makanan');
-        exit;
-    }
-
     // Cek sisa porsi cukup
     if ($porsi_tersisa < 1) {
         $_SESSION['flash_error'] = 'Maaf, porsi makanan ini sudah habis atau kedaluwarsa.';
-        header('Location: ' . $root_path . '/index.php#makanan');
+        header('Location: ' . base_url('index.php'));
         exit;
     }
 
     // Proses form submit
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $jumlah_porsi = max(1, min($_POST['jumlah_porsi'], $porsi_tersisa));
+        $jumlah_porsi = max(1, min((int)($_POST['jumlah_porsi'] ?? 1), $porsi_tersisa));
         $catatan = trim($_POST['catatan'] ?? '');
 
         try {
             // Generate kode pesanan unik
             $kode_pesanan = 'BP-' . str_pad(rand(1000, 9999), 4, '0', STR_PAD_LEFT);
+
+            // Transaksi: stok berkurang DAN pesanan tersimpan, atau batal dua-duanya
+            $pdo->beginTransaction();
+
+            // Kurangi porsi, hanya jika stok saat ini masih cukup
+            $stmt = $pdo->prepare("
+                UPDATE donasi SET porsi_tersisa = porsi_tersisa - ?
+                WHERE id = ? AND status = 'tersedia' AND porsi_tersisa >= ?
+            ");
+            $stmt->execute([$jumlah_porsi, $donasi_id, $jumlah_porsi]);
+
+            // Tidak ada baris berubah = porsi keburu dipesan orang lain
+            if ($stmt->rowCount() === 0) {
+                $pdo->rollBack();
+                $_SESSION['flash_error'] = 'Maaf, porsi makanan ini baru saja dipesan orang lain.';
+                header('Location: ' . base_url('pesanan/riwayat.php'));
+                exit;
+            }
+
+            // Tandai habis jika porsinya sudah 0
+            $stmt = $pdo->prepare("UPDATE donasi SET status = 'habis' WHERE id = ? AND porsi_tersisa = 0");
+            $stmt->execute([$donasi_id]);
 
             // Insert pesanan
             $stmt = $pdo->prepare("
@@ -65,81 +125,79 @@ if ($donasi) {
             ");
             $stmt->execute([$kode_pesanan, $user['id'], $donasi_id, $jumlah_porsi, $catatan]);
 
-            // Kurangi porsi tersisa
-            $stmt = $pdo->prepare("UPDATE donasi SET porsi_tersisa = porsi_tersisa - ? WHERE id = ?");
-            $stmt->execute([$jumlah_porsi, $donasi_id]);
+            $pdo->commit();
 
             // Notifikasi ke penyedia
             $penyedia_id = $donasi['user_id'] ?? 0;
             if ($penyedia_id) {
                 kirim_notifikasi($pdo, $penyedia_id,
-                    'Pesanan Baru: ' . $donasi['nama_makanan'],
-                    $user['nama'] . ' memesan ' . $jumlah_porsi . ' porsi ' . $donasi['nama_makanan'],
-                    "$root_path/pesanan/verifikasi.php"
+                    'Pesanan baru: ' . $donasi['nama_makanan'],
+                    $user['nama'] . ' memesan ' . $jumlah_porsi . ' porsi.',
+                    base_url('pesanan/verifikasi.php')
                 );
             }
 
-            // Redirect ke riwayat
-            $_SESSION['flash_success'] = "Pesanan berhasil dibuat! Kode pengambilan: $kode_pesanan";
-            header('Location: ' . $root_path . '/pesanan/riwayat.php');
+            // Redirect supaya form tidak terkirim dua kali. Kodenya ditampilkan di atas.
+            header('Location: ' . base_url('pesanan/buat.php?berhasil=' . $kode_pesanan));
             exit;
         } catch (PDOException $e) {
-            $_SESSION['flash_error'] = 'Gagal membuat pesanan. Mungkin pesanan sudah dibuat sebelumnya.';
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $_SESSION['flash_error'] = 'Gagal membuat pesanan. Silakan coba lagi.';
         }
     }
 } else {
     $_SESSION['flash_error'] = 'Makanan tidak tersedia atau tidak valid.';
-    header('Location: ' . $root_path . '/index.php#makanan');
+    header('Location: ' . base_url('index.php'));
     exit;
 }
 
 require_once __DIR__ . '/../includes/header.php';
+
+// Isian terakhir tetap ada kalau penyimpanan gagal
+$jumlah_isian = max(1, min((int)($_POST['jumlah_porsi'] ?? 1), $porsi_tersisa));
 ?>
 
-<div class="wrap" style="max-width: 600px;">
-    <h1>Buat Pesanan</h1>
-
-    <div class="card">
-        <div class="card-body">
-            <?php if ($donasi): ?>
-                <h3><?= htmlspecialchars($donasi['nama_makanan']) ?></h3>
-                <p class="text-muted"><?= htmlspecialchars($donasi['nama_penyedia']) ?></p>
-                
-                <?php if ($donasi['review_count'] > 0): ?>
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 12px; background: #fff7ed; border-radius: 8px; border: 1px solid #ffd8a8;">
-                        <span style="font-size: 20px; font-weight: 700; color: var(--orange);"><?= $donasi['avg_rating'] ?></span>
-                        <span style="color: #FFD700; font-size: 18px;">★</span>
-                        <span class="text-muted" style="font-size: 14px;">(<?= $donasi['review_count'] ?> ulasan)</span>
-                        <span class="text-muted" style="font-size: 12px; margin-left: auto;">Rating dari penerima sebelumnya</span>
-                    </div>
-                <?php else: ?>
-                    <p class="text-muted" style="font-size: 13px; margin-bottom: 12px;">Belum ada ulasan untuk makanan ini</p>
-                <?php endif; ?>
-                
-                <p>Porsi tersisa: <strong><?= $porsi_tersisa ?></strong></p>
-                <p>Untuk ofiset ambil, silakan permisi terlebih dahulu dengan penyedia.</p>
-
-                <form method="POST" style="margin-top: 24px;">
-                    <div style="margin-bottom: 16px;">
-                        <label>Jumlah Porsi</label>
-                        <input type="number" name="jumlah_porsi" min="1" max="<?= $porsi_tersisa ?>"
-                               value="1" style="max-width: 150px;">
-                    </div>
-
-                    <div style="margin-bottom: 24px;">
-                        <label>Catatan (opsional)</label>
-                        <textarea name="catatan" rows="3"
-                                  placeholder="Contoh: Izinkan saya membawa wadah sendiri..."
-                                  style="width: 100%;"></textarea>
-                    </div>
-
-                    <div style="display: flex; gap: 12px;">
-                        <a href="javascript:history.back()" class="btn">Batal</a>
-                        <button type="submit" class="btn fill">Buat Pesanan</button>
-                    </div>
-                </form>
-            <?php endif; ?>
+<div class="wadah isi">
+    <div class="kembali"><a href="<?= base_url('index.php#makanan') ?>" class="btn-kecil btn-garis">Kembali ke daftar makanan</a></div>
+    <div class="dua-sisi">
+        <div class="gambar">
+            <img src="<?= htmlspecialchars(gambar_makanan($donasi['foto'], $donasi['nama_makanan'], $donasi['slug'])) ?>" alt="">
         </div>
+        <section class="kartu pesan-makanan">
+            <h1><?= htmlspecialchars($donasi['nama_makanan']) ?></h1>
+            <p><?= htmlspecialchars($donasi['nama_penyedia']) ?> <span class="redup">di <?= htmlspecialchars($donasi['alamat_ambil']) ?></span></p>
+            <?php if ($donasi['review_count'] > 0): ?>
+                <p><strong><?= angka($donasi['avg_rating']) ?> dari 5</strong> <span class="redup">menurut <?= $donasi['review_count'] ?> ulasan</span></p>
+            <?php else: ?>
+                <p class="redup">Belum ada ulasan untuk makanan ini.</p>
+            <?php endif; ?>
+            <?php if (!empty($donasi['deskripsi'])): ?>
+                <p class="kondisi"><?= nl2br(htmlspecialchars($donasi['deskripsi'])) ?></p>
+            <?php endif; ?>
+
+            <div class="fakta">
+                <div>Ambil sebelum <div class="anton batas-besar"><?= batas_ambil($donasi['batas_waktu']) ?></div></div>
+                <div>Porsi tersisa <div class="anton"><?= $porsi_tersisa ?></div></div>
+            </div>
+
+            <form method="POST">
+                <div class="jumlah">
+                    <label for="jumlah_porsi">Jumlah porsi</label>
+                    <div>
+                        <button type="button" data-langkah="-1" aria-label="Kurangi porsi" hidden>−</button>
+                        <input type="number" id="jumlah_porsi" name="jumlah_porsi" min="1" max="<?= $porsi_tersisa ?>" value="<?= $jumlah_isian ?>" inputmode="numeric" required>
+                        <button type="button" data-langkah="1" aria-label="Tambah porsi" hidden>+</button>
+                    </div>
+                </div>
+                <div class="kolom">
+                    <label for="catatan">Catatan untuk penyedia (opsional)</label>
+                    <textarea id="catatan" name="catatan" class="masukan" rows="2" placeholder="Misalnya: saya bawa wadah sendiri"><?= htmlspecialchars($_POST['catatan'] ?? '') ?></textarea>
+                </div>
+                <button type="submit" id="kirimPesanan" class="btn btn-oranye btn-penuh">Pesan makanan</button>
+            </form>
+        </section>
     </div>
 </div>
 
