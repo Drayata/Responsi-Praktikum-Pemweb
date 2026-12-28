@@ -543,7 +543,8 @@ input[type=file]::file-selector-button {
 .makanan-porsi .batang { margin-top: 8px; }
 
 .adegan { position: relative; overflow: hidden; background: var(--scene); }
-.adegan > img { width: 100%; height: 880px; object-fit: cover; object-position: top; }
+/* Bibir daun selalu di 37% lebar gambar, 380px sisanya ruang untuk teks supaya tidak bertabrakan */
+.adegan > img { width: 100%; height: max(880px, 37vw + 380px); object-fit: cover; object-position: top; }
 .adegan-teks { position: absolute; inset: auto 0 0; padding: 0 24px 48px; text-align: center; }
 .adegan-teks button {
     display: block;
