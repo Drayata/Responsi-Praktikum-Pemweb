@@ -1,18 +1,10 @@
-<?php
-// includes/footer.php
-$root_path = $root_path ?? './';
-?>
 </main>
-
-<div class="wrap">
-    <footer>
-        <span>BagiPangan, proyek Responsi Praktikum Pemrograman Web</span>
-        <span>Informatika, Universitas Jenderal Soedirman, 2026</span>
-    </footer>
+<footer class="wadah kaki">
+    <p><strong>BagiPangan</strong>, proyek Praktikum Pemrograman Web, Informatika Universitas Jenderal Soedirman, 2026. Dibuat oleh Willy, Indra, dan Alfi.</p>
+</footer>
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
-
-<script src="<?= $root_path ?>assets/js/script.js"></script>
+<script src="<?= aset('js/script.js') ?>"></script>
 </body>
 </html>

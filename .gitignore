@@ -25,3 +25,7 @@ Thumbs.db
 # Log & cache
 *.log
 error_log
+
+# Bahan kerja redesign
+desain/
+PROMPT-REDESIGN-BAGIPANGAN.md

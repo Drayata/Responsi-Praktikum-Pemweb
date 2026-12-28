@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320">
+<rect width="480" height="320" fill="#6a8f3a"></rect>
+<g fill="#4f7027"><circle cx="152" cy="176" r="88"></circle><circle cx="330" cy="130" r="80"></circle><circle cx="292" cy="256" r="66"></circle></g>
+<circle cx="140" cy="162" r="88" fill="#e8452c"></circle><path d="M92 116c-26 34-20 90 14 114" stroke="#f08a3c" stroke-width="12" fill="none" stroke-linecap="round"></path>
+<path d="M140 104c-4-22 4-40 18-50" stroke="#5c2b14" stroke-width="9" fill="none" stroke-linecap="round"></path><path d="M152 78c20-26 52-22 66-6-20 18-48 20-66 6z" fill="#9bc05a"></path><ellipse cx="140" cy="108" rx="26" ry="9" fill="#C8431A"></ellipse>
+<circle cx="320" cy="118" r="80" fill="#FF6B3D"></circle><circle cx="320" cy="118" r="68" fill="#F1F0E8"></circle>
+<g fill="#f2b134" stroke="#F1F0E8" stroke-width="6" stroke-linejoin="round"><path d="M320 118l0-64a64 64 0 0 1 45 19z"></path><path d="M320 118l45-45a64 64 0 0 1 19 45z"></path><path d="M320 118l64 0a64 64 0 0 1-19 45z"></path><path d="M320 118l45 45a64 64 0 0 1-45 19z"></path><path d="M320 118l0 64a64 64 0 0 1-45-19z"></path><path d="M320 118l-45 45a64 64 0 0 1-19-45z"></path><path d="M320 118l-64 0a64 64 0 0 1 19-45z"></path><path d="M320 118l-45-45a64 64 0 0 1 45-19z"></path></g>
+<circle cx="282" cy="246" r="66" fill="#f08a3c"></circle><path d="M240 218c10-20 30-30 50-30" stroke="#f2b134" stroke-width="10" fill="none" stroke-linecap="round"></path><circle cx="300" cy="226" r="6" fill="#6a8f3a"></circle>
+</svg>
