@@ -1,0 +1,9 @@
+# Tolak akses langsung ke log error, file SQL, dokumentasi, dan file tersembunyi
+<FilesMatch "(^\.|\.(sql|log|md)$)">
+    Require all denied
+</FilesMatch>
+
+# Folder .git tidak boleh terbaca kalau ikut terunggah
+<IfModule mod_alias.c>
+    RedirectMatch 404 /\.git(/|$)
+</IfModule>

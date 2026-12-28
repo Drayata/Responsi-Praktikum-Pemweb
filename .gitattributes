@@ -1,0 +1,7 @@
+# File yang tidak ikut ke paket hosting (git archive)
+.gitattributes export-ignore
+.gitignore export-ignore
+*.md export-ignore
+*.sql export-ignore
+migrate.php export-ignore
+mockup.html export-ignore
