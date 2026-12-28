@@ -62,7 +62,7 @@ try {
         JOIN donasi d ON p.donasi_id = d.id
         JOIN kategori k ON d.kategori_id = k.id
         WHERE p.status = 'selesai'
-        GROUP BY k.id
+        GROUP BY k.id, k.nama_kategori
         ORDER BY total_pesanan DESC
     ");
     $kategori_stats = $stmt->fetchAll();
