@@ -486,7 +486,7 @@ input[type=file]::file-selector-button {
 .tabel tbody tr:last-child > * { border-bottom: 0; }
 .tabel strong { font-weight: 700; }
 .tabel tbody th strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
-.tabel .batang { margin-top: 6px; background: var(--line-soft); }
+.tabel .batang { min-width: 120px; margin-top: 6px; background: var(--line-soft); }
 .tabel .jam { font-family: var(--anton); font-size: 24px; line-height: 1.2; letter-spacing: .01em; }
 .tabel .jam + span { display: block; font-size: 14px; color: var(--muted); }
 .tabel .aksi { display: flex; align-items: center; gap: 6px; }
@@ -809,6 +809,8 @@ input[type=file]::file-selector-button {
 .pratinjau > p { margin: 0 0 12px 8px; font-weight: 700; }
 .pratinjau .makanan .gambar { height: 260px; }
 .pratinjau .makanan-isi > p { margin-bottom: 12px; }
+.pratinjau .makanan-isi > .kondisi { margin-top: 0; color: var(--ink); white-space: pre-line; }
+.pratinjau .kondisi:empty { display: none; }
 
 .papan-kode { padding: clamp(32px, 5vw, 64px) 24px; border-radius: 28px; background: var(--mustard); text-align: center; }
 .papan-kode.cocok { background: var(--leaf-light); }

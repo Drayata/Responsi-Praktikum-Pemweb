@@ -90,6 +90,7 @@ $waktu_isian = $isian['batas_waktu'] !== '' ? date('Y-m-d\TH:i', strtotime($isia
                     <div class="batas"><small>Ambil sebelum</small> <strong class="anton" data-isi="batas"><?= $waktu_isian ? batas_ambil($waktu_isian) : '--.--' ?></strong></div>
                 </div>
                 <p data-isi="alamat"><?= htmlspecialchars($nama_penyedia . ($isian['alamat_ambil'] !== '' ? ', ' . $isian['alamat_ambil'] : '')) ?></p>
+                <p class="kondisi" data-isi="kondisi"><?= htmlspecialchars($isian['deskripsi'] ?? '') ?></p>
                 <div><strong data-isi="porsi"><?= (int)$isian[$field_porsi] ?> porsi</strong> tersisa</div>
             </div>
         </article>

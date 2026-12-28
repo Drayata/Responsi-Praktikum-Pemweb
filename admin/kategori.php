@@ -2,12 +2,19 @@
 // admin/kategori.php - Kelola Kategori
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
 require_login();
 require_role('admin');
 
-$root_path = base_url('');
 $page_title = 'Kelola Kategori | Panel Admin';
+$menu_aktif = 'kategori';
+$judul = ['Kelola', 'kategori'];
+
+// "Roti & kue" menjadi "roti-kue"
+function buat_slug($nama) {
+    return trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($nama)), '-');
+}
 
 // Proses aksi
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -15,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'create') {
         $nama = trim($_POST['nama_kategori'] ?? '');
-        $slug = trim($_POST['slug'] ?? '');
+        $slug = trim($_POST['slug'] ?? '') ?: buat_slug($nama); // tanpa JavaScript, slug kosong
         $deskripsi = trim($_POST['deskripsi'] ?? '');
 
         if ($nama && $slug) {
@@ -24,31 +31,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([$nama, $slug, $deskripsi]);
                 $_SESSION['flash_success'] = 'Kategori berhasil ditambahkan.';
             } catch (PDOException $e) {
-                $_SESSION['flash_error'] = 'Gagal menambah kategori. Slug mungkin sudah digunakan.';
+                $_SESSION['flash_error'] = 'Gagal menambah kategori. Nama itu mungkin sudah dipakai.';
             }
         } else {
-            $_SESSION['flash_error'] = 'Nama dan slug kategori wajib diisi.';
+            $_SESSION['flash_error'] = 'Nama kategori wajib diisi dan memuat huruf atau angka.';
         }
-        header('Location: ' . $root_path . '/admin/kategori.php');
+        header('Location: ' . base_url('admin/kategori.php'));
         exit;
     }
 
     if ($action === 'update') {
         $id = (int)($_POST['id'] ?? 0);
         $nama = trim($_POST['nama_kategori'] ?? '');
-        $slug = trim($_POST['slug'] ?? '');
         $deskripsi = trim($_POST['deskripsi'] ?? '');
 
-        if ($id > 0 && $nama && $slug) {
+        // Slug lama sengaja dipertahankan, karena ilustrasi makanan bergantung padanya
+        if ($id > 0 && $nama) {
             try {
-                $pdo->prepare("UPDATE kategori SET nama_kategori = ?, slug = ?, deskripsi = ? WHERE id = ?")
-                    ->execute([$nama, $slug, $deskripsi, $id]);
+                $pdo->prepare("UPDATE kategori SET nama_kategori = ?, deskripsi = ? WHERE id = ?")
+                    ->execute([$nama, $deskripsi, $id]);
                 $_SESSION['flash_success'] = 'Kategori berhasil diperbarui.';
             } catch (PDOException $e) {
                 $_SESSION['flash_error'] = 'Gagal memperbarui kategori.';
             }
         }
-        header('Location: ' . $root_path . '/admin/kategori.php');
+        header('Location: ' . base_url('admin/kategori.php'));
         exit;
     }
 
@@ -71,13 +78,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_error'] = 'Gagal menghapus kategori.';
             }
         }
-        header('Location: ' . $root_path . '/admin/kategori.php');
+        header('Location: ' . base_url('admin/kategori.php'));
         exit;
     }
 }
 
 // Ambil semua kategori
-$stmt = $pdo->query("SELECT * FROM kategori ORDER BY id ASC");
+$stmt = $pdo->query("SELECT k.*, (SELECT COUNT(*) FROM donasi d WHERE d.kategori_id = k.id) AS jumlah_donasi FROM kategori k ORDER BY k.id ASC");
 $kategori_list = $stmt->fetchAll();
 
 // Data untuk edit
@@ -89,103 +96,66 @@ if (isset($_GET['edit'])) {
     $edit_kategori = $stmt->fetch();
 }
 
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/header_dashboard.php';
 ?>
 
-<div class="wrap">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-        <h1>Kelola Kategori Makanan</h1>
-        <a href="<?= $root_path ?>/admin/" class="btn">← Kembali ke Dashboard</a>
-    </div>
+<div class="kategori-susun">
+    <form method="POST" action="kategori.php" class="kartu kisi-form">
+        <h2><?= $edit_kategori ? 'Ubah kategori' : 'Tambah kategori' ?></h2>
+        <input type="hidden" name="action" value="<?= $edit_kategori ? 'update' : 'create' ?>">
+        <?php if ($edit_kategori): ?><input type="hidden" name="id" value="<?= $edit_kategori['id'] ?>"><?php endif; ?>
+        <input type="hidden" id="slug" name="slug" value="<?= htmlspecialchars($edit_kategori['slug'] ?? '') ?>" data-tetap="<?= $edit_kategori ? 1 : 0 ?>">
+        <div class="kolom">
+            <label for="nama_kategori">Nama kategori</label>
+            <input type="text" id="nama_kategori" name="nama_kategori" class="masukan" maxlength="50" placeholder="Misalnya Minuman" value="<?= htmlspecialchars($edit_kategori['nama_kategori'] ?? '') ?>" required>
+            <p class="petunjuk">Slug: <span id="teksSlug"><?= htmlspecialchars($edit_kategori['slug'] ?? 'dibuat otomatis') ?></span></p>
+        </div>
+        <div class="kolom">
+            <label for="deskripsi">Deskripsi</label>
+            <textarea id="deskripsi" name="deskripsi" class="masukan" rows="3" maxlength="255" placeholder="Contoh makanan di kategori ini"><?= htmlspecialchars($edit_kategori['deskripsi'] ?? '') ?></textarea>
+        </div>
+        <div class="baris-tombol">
+            <button type="submit" class="btn btn-oranye"><?= $edit_kategori ? 'Simpan perubahan' : 'Tambah kategori' ?></button>
+            <?php if ($edit_kategori): ?><a href="kategori.php" class="btn btn-garis">Batal</a><?php endif; ?>
+        </div>
+    </form>
 
-    <!-- Form Tambah/Edit -->
-    <div class="card" style="padding: 24px; margin-bottom: 32px;">
-        <h3 style="margin-bottom: 20px;">
-            <?= $edit_kategori ? 'Edit Kategori' : 'Tambah Kategori Baru' ?>
-        </h3>
-        <form method="POST" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; align-items: end;">
-            <?php if ($edit_kategori): ?>
-                <input type="hidden" name="action" value="update">
-                <input type="hidden" name="id" value="<?= $edit_kategori['id'] ?>">
-            <?php else: ?>
-                <input type="hidden" name="action" value="create">
-            <?php endif; ?>
-
-            <div>
-                <label style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 12px;">Nama Kategori</label>
-                <input type="text" name="nama_kategori" required
-                       value="<?= htmlspecialchars($edit_kategori['nama_kategori'] ?? '') ?>"
-                       placeholder="Contoh: Minuman"
-                       style="width: 100%; height: 42px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-family: inherit;">
-            </div>
-
-            <div>
-                <label style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 12px;">Slug (URL)</label>
-                <input type="text" name="slug" required
-                       value="<?= htmlspecialchars($edit_kategori['slug'] ?? '') ?>"
-                       placeholder="Contoh: minuman"
-                       style="width: 100%; height: 42px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-family: inherit;">
-            </div>
-
-            <div>
-                <label style="display: block; margin-bottom: 6px; font-weight: 600; font-size: 12px;">Deskripsi</label>
-                <input type="text" name="deskripsi"
-                       value="<?= htmlspecialchars($edit_kategori['deskripsi'] ?? '') ?>"
-                       placeholder="Deskripsi singkat kategori..."
-                       style="width: 100%; height: 42px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-family: inherit;">
-            </div>
-
-            <div style="display: flex; gap: 12px;">
-                <button type="submit" class="btn fill" style="height: 42px; white-space: nowrap;"><?= $edit_kategori ? 'Simpan Perubahan' : 'Tambah Kategori' ?></button>
-                <?php if ($edit_kategori): ?>
-                    <a href="<?= $root_path ?>/admin/kategori.php" class="btn">Batal</a>
-                <?php endif; ?>
-            </div>
-        </form>
-    </div>
-
-    <!-- Daftar Kategori -->
-    <div class="card" style="padding: 24px;">
-        <h3 style="margin-bottom: 20px;">Daftar Kategori (<?= count($kategori_list) ?>)</h3>
-
-        <?php if (empty($kategori_list)): ?>
-            <p class="text-muted" style="text-align: center; padding: 40px 0;">Belum ada kategori. Tambahkan kategori baru di atas.</p>
-        <?php else: ?>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
+    <?php if (empty($kategori_list)): ?>
+        <div class="kartu kartu-tabel kosong">
+            <h2>Belum ada kategori</h2>
+            <p>Tambahkan lewat form di samping.</p>
+        </div>
+    <?php else: ?>
+        <div class="kartu kartu-tabel" tabindex="0" role="region" aria-label="Tabel kategori">
+            <table class="tabel">
+                <thead>
+                    <tr>
+                        <th scope="col">Kategori</th>
+                        <th scope="col">Dipakai</th>
+                        <th scope="col" class="sel-aksi">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($kategori_list as $kat): $nama = htmlspecialchars($kat['nama_kategori']); ?>
                         <tr>
-                            <th>#</th>
-                            <th>Nama</th>
-                            <th>Slug</th>
-                            <th>Deskripsi</th>
-                            <th>Dibuat</th>
-                            <th>Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($kategori_list as $idx => $kat): ?>
-                            <tr>
-                                <td><?= $idx + 1 ?></td>
-                                <td><?= htmlspecialchars($kat['nama_kategori']) ?></td>
-                                <td><code><?= htmlspecialchars($kat['slug']) ?></code></td>
-                                <td><?= htmlspecialchars($kat['deskripsi'] ?? '-') ?></td>
-                                <td><?= date('d M Y', strtotime($kat['created_at'])) ?></td>
-                                <td>
-                                    <a href="<?= $root_path ?>/admin/kategori.php?edit=<?= $kat['id'] ?>" class="btn" style="font-size: 11px; padding: 6px 12px;">Edit</a>
-                                    <form method="POST" style="display: inline;" onsubmit="return confirm('Yakin ingin menghapus kategori ini?');">
+                            <th scope="row"><strong><?= $nama ?></strong><span class="redup kecil"><?= htmlspecialchars($kat['deskripsi'] ?? '') ?></span></th>
+                            <td class="nowrap"><?= $kat['jumlah_donasi'] ?> donasi</td>
+                            <td>
+                                <div class="aksi">
+                                    <a href="kategori.php?edit=<?= $kat['id'] ?>" class="btn-kecil btn-garis" aria-label="Ubah <?= $nama ?>">Ubah</a>
+                                    <form method="POST" action="kategori.php" data-konfirmasi="" data-ya="Ya, hapus" data-tidak="Batal">
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id" value="<?= $kat['id'] ?>">
-                                        <button type="submit" class="btn danger" style="font-size: 11px; padding: 6px 12px;">Hapus</button>
+                                        <button type="submit" class="btn-kecil btn-hapus" aria-label="Hapus <?= $nama ?>">Hapus</button>
                                     </form>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer_dashboard.php'; ?>
