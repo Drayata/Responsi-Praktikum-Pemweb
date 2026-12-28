@@ -302,6 +302,7 @@ function siapkanPratinjau() {
         tulis('nama', isi('nama_makanan') || 'Nama makanan');
         tulis('batas', batas(isi('batas_waktu')));
         tulis('alamat', kartu.dataset.penyedia + (alamat ? ', ' + alamat : ''));
+        tulis('kondisi', isi('deskripsi'));
         tulis('porsi', (Number(isi(kartu.dataset.porsi)) || 0) + ' porsi');
 
         // Foto unggahan diutamakan, jadi ilustrasi hanya diganti kalau belum ada foto

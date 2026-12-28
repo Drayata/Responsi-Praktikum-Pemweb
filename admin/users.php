@@ -2,12 +2,23 @@
 // admin/users.php - Kelola Pengguna
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
 require_login();
 require_role('admin');
 
-$root_path = base_url('');
 $page_title = 'Kelola Pengguna | Panel Admin';
+$menu_aktif = 'pengguna';
+$judul = ['Kelola', 'pengguna'];
+
+// Filter dibaca lebih dulu, supaya tetap terpasang setelah aksi di bawah
+$daftar_role = ['penyedia' => 'Penyedia', 'penerima' => 'Penerima', 'admin' => 'Admin'];
+$role_filter = $_GET['role'] ?? '';
+if (!is_string($role_filter) || !isset($daftar_role[$role_filter])) {
+    $role_filter = '';
+}
+$search = trim($_GET['search'] ?? '');
+$url_ini = 'users.php' . kueri(['role' => $role_filter, 'search' => $search]);
 
 // Proses aksi
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -27,14 +38,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_error'] = 'Gagal menghapus pengguna.';
             }
         }
-        header('Location: ' . $root_path . '/admin/users.php');
+        header('Location: ' . base_url('admin/' . $url_ini));
         exit;
     }
 
     if ($action === 'toggle_role' && $user_id > 0) {
         $new_role = $_POST['new_role'] ?? '';
         $valid_roles = ['penyedia', 'penerima', 'admin'];
-        if (in_array($new_role, $valid_roles)) {
+        if ($user_id === current_user()['id']) {
+            $_SESSION['flash_error'] = 'Tidak bisa mengubah role akun sendiri.';
+        } elseif (in_array($new_role, $valid_roles)) {
             try {
                 $pdo->prepare("UPDATE users SET role = ? WHERE id = ?")->execute([$new_role, $user_id]);
                 $_SESSION['flash_success'] = 'Role pengguna diperbarui.';
@@ -42,14 +55,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_error'] = 'Gagal memperbarui role.';
             }
         }
-        header('Location: ' . $root_path . '/admin/users.php');
+        header('Location: ' . base_url('admin/' . $url_ini));
         exit;
     }
 }
-
-// Filter
-$role_filter = $_GET['role'] ?? '';
-$search = trim($_GET['search'] ?? '');
 
 $where = ["1=1"];
 $params = [];
@@ -71,89 +80,78 @@ $where_sql = implode(' AND ', $where);
 $stmt = $pdo->prepare("SELECT * FROM users WHERE $where_sql ORDER BY created_at DESC");
 $stmt->execute($params);
 $users = $stmt->fetchAll();
+$total_users = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/header_dashboard.php';
 ?>
 
-<div class="wrap">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-        <h1>Kelola Pengguna</h1>
-        <a href="<?= $root_path ?>/admin/" class="btn">← Kembali ke Dashboard</a>
+<div class="alat">
+    <div class="chip-baris" role="group" aria-label="Saring role">
+        <a href="<?= htmlspecialchars('users.php' . kueri(['search' => $search])) ?>" class="btn-kecil btn-garis"<?= $role_filter === '' ? ' aria-current="true"' : '' ?>>Semua</a>
+        <?php foreach ($daftar_role as $nilai => $label): ?>
+            <a href="<?= htmlspecialchars('users.php' . kueri(['role' => $nilai, 'search' => $search])) ?>" class="btn-kecil btn-garis"<?= $role_filter === $nilai ? ' aria-current="true"' : '' ?>><?= $label ?></a>
+        <?php endforeach; ?>
     </div>
-
-    <!-- Filter Form -->
-    <form method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; padding: 16px; background: var(--white); border-radius: 12px; border: 1px solid var(--line);">
-        <input type="text" name="search" placeholder="Cari nama, email, nomor HP..."
-               value="<?= htmlspecialchars($search) ?>"
-               style="flex: 1; min-width: 200px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-family: inherit;">
-        <select name="role" style="padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-family: inherit; background: var(--white);">
-            <option value="">Semua Role</option>
-            <option value="penyedia" <?= $role_filter === 'penyedia' ? 'selected' : '' ?>>Penyedia</option>
-            <option value="penerima" <?= $role_filter === 'penerima' ? 'selected' : '' ?>>Penerima</option>
-            <option value="admin" <?= $role_filter === 'admin' ? 'selected' : '' ?>>Admin</option>
-        </select>
-        <button type="submit" class="btn fill">Filter</button>
-        <a href="<?= $root_path ?>/admin/users.php" class="btn">Reset</a>
+    <form method="GET" action="users.php" class="alat-cari" role="search">
+        <?php if ($role_filter !== ''): ?><input type="hidden" name="role" value="<?= $role_filter ?>"><?php endif; ?>
+        <label for="search" class="sr">Cari pengguna</label>
+        <input type="search" id="search" name="search" class="masukan masukan-cari" placeholder="Cari nama, email, atau nomor" value="<?= htmlspecialchars($search) ?>">
     </form>
+</div>
 
-    <!-- Tabel Pengguna -->
-    <div class="table-responsive">
-        <table class="data-table">
+<?php if (empty($users)): ?>
+    <div class="kartu kosong">
+        <h2>Tidak ada pengguna yang cocok</h2>
+        <p>Coba kata pencarian atau role lain.</p>
+        <a href="users.php" class="btn btn-garis">Tampilkan semua</a>
+    </div>
+<?php else: ?>
+    <div class="kartu kartu-tabel" tabindex="0" role="region" aria-label="Tabel pengguna">
+        <table class="tabel">
             <thead>
                 <tr>
-                    <th>#</th>
-                    <th>Nama</th>
-                    <th>Email</th>
-                    <th>No. HP</th>
-                    <th>Role</th>
-                    <th>Bergabung</th>
-                    <th>Aksi</th>
+                    <th scope="col">Nama</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">WhatsApp</th>
+                    <th scope="col">Role</th>
+                    <th scope="col" class="sel-aksi">Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($users)): ?>
+                <?php foreach ($users as $u): $nama = htmlspecialchars($u['nama']); $akun_sendiri = $u['id'] === current_user()['id']; ?>
                     <tr>
-                        <td colspan="7" style="text-align: center; padding: 40px; color: var(--muted);">Tidak ada pengguna ditemukan</td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($users as $idx => $u): ?>
-                        <tr>
-                            <td><?= $idx + 1 ?></td>
-                            <td><?= htmlspecialchars($u['nama']) ?></td>
-                            <td><?= htmlspecialchars($u['email']) ?></td>
-                            <td><?= htmlspecialchars($u['no_hp']) ?></td>
-                            <td>
-                                <form method="POST" style="display: inline;">
-                                    <input type="hidden" name="action" value="toggle_role">
-                                    <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                                    <select name="new_role" onchange="this.form.submit()"
-                                            style="padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; background: var(--white);">
-                                        <option value="penyedia" <?= $u['role'] === 'penyedia' ? 'selected' : '' ?>>Penyedia</option>
-                                        <option value="penerima" <?= $u['role'] === 'penerima' ? 'selected' : '' ?>>Penerima</option>
-                                        <option value="admin" <?= $u['role'] === 'admin' ? 'selected' : '' ?>>Admin</option>
-                                    </select>
-                                </form>
-                            </td>
-                            <td><?= date('d M Y', strtotime($u['created_at'])) ?></td>
-                            <td>
-                                <form method="POST" style="display: inline;" onsubmit="return confirm('Yakin ingin menghapus pengguna ini? Semua data terkait (donasi, pesanan, ulasan) akan ikut terhapus.');">
+                        <th scope="row"><strong><?= $nama ?></strong><span class="redup kecil">Bergabung <?= tanggal_pendek($u['created_at']) . ' ' . date('Y', strtotime($u['created_at'])) ?></span></th>
+                        <td><?= htmlspecialchars($u['email']) ?></td>
+                        <td class="nowrap"><?= htmlspecialchars(format_hp($u['no_hp'])) ?></td>
+                        <td>
+                            <form method="POST" action="<?= htmlspecialchars($url_ini) ?>">
+                                <input type="hidden" name="action" value="toggle_role">
+                                <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
+                                <select name="new_role" class="tabel-pilih" aria-label="Role <?= $nama ?>" data-kirim <?= $akun_sendiri ? 'disabled' : '' ?>>
+                                    <?php foreach ($daftar_role as $nilai => $label): ?>
+                                        <option value="<?= $nilai ?>" <?= $u['role'] === $nilai ? 'selected' : '' ?>><?= $label ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <?php if (!$akun_sendiri): ?><noscript><button type="submit" class="btn-kecil btn-garis">Simpan</button></noscript><?php endif; ?>
+                            </form>
+                        </td>
+                        <td>
+                            <?php if ($akun_sendiri): ?>
+                                <span class="redup">Akun kamu</span>
+                            <?php else: ?>
+                                <form method="POST" action="<?= htmlspecialchars($url_ini) ?>" data-konfirmasi="" data-ya="Ya, hapus" data-tidak="Batal">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                                    <button type="submit" class="btn danger" style="font-size: 11px; padding: 6px 12px;">Hapus</button>
+                                    <button type="submit" class="btn-kecil btn-hapus" aria-label="Hapus <?= $nama ?>">Hapus</button>
                                 </form>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
             </tbody>
         </table>
     </div>
+    <p class="catatan-tabel">Menampilkan <?= count($users) ?> dari <?= $total_users ?> pengguna. Menghapus pengguna juga menghapus donasi, pesanan, dan ulasannya.</p>
+<?php endif; ?>
 
-    <?php if (empty($users)): ?>
-        <div style="text-align: center; margin-top: 40px; color: var(--muted);">
-            <p>Tidak ada pengguna yang cocok dengan filter.</p>
-        </div>
-    <?php endif; ?>
-</div>
-
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer_dashboard.php'; ?>
