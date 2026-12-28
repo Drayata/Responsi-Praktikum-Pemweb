@@ -4,53 +4,41 @@ Dokumen ini menjelaskan langkah-langkah lengkap untuk mendeploy aplikasi BagiPan
 
 ---
 
+## 0. Memperbarui Situs yang Sudah Online
+
+Pakai bagian ini kalau versi lama BagiPangan sudah berjalan di InfinityFree. Untuk pemasangan baru, mulai dari bagian 1.
+
+Struktur tabel tidak berubah sejak versi pertama yang di-hosting, jadi **database tidak perlu di-import ulang** dan data lama tetap ada.
+
+1. **Backup dulu.** Export database lewat phpMyAdmin, lalu unduh folder `htdocs` lewat FTP (terutama `config/config.php` dan `uploads/`).
+2. Buat paket di komputer lokal (lihat 1.1), lalu ekstrak.
+3. Unggah seluruh isi hasil ekstrak ke `htdocs/` dan pilih **timpa (overwrite)**.
+   - Jangan menghapus `config/config.php` dan `uploads/` di server. Keduanya tidak ada di dalam paket, jadi tidak akan tertimpa.
+   - Pastikan file `.htaccess` ikut terunggah. Di FileZilla, aktifkan **Server > Force showing hidden files**.
+4. Hapus file ini dari server kalau ada: `migrate.php`, `mockup.html`, `database.sql`, `database_hosting.sql`, `setup_pesanan.sql`, dan folder `.git/`.
+5. Buka `config/config.php` di server dan pastikan isinya `'app_env' => 'production'` dan `'debug_mode' => false`.
+6. Jalankan pemeriksaan di bagian 5. Kalau tampilannya masih versi lama, tekan Ctrl+F5.
+
+---
+
 ## 1. Persiapan Sebelum Deploy
 
-### 1.1 File yang PERLU di-upload ke `htdocs` (public_html)
+### 1.1 Buat Paket Unggahan
 
-```
-✅ Upload SEMUA file & folder BERIKUT:
-├── admin/                    # Panel admin
-├── auth/                     # Login, register, logout
-├── config/
-│   ├── database.php          # Konfigurasi DB (sudah support hosting)
-│   └── config.example.php    # Template konfigurasi hosting
-├── dampak/                   # Dashboard dampak SDGs
-├── donasi/                   # CRUD donasi makanan
-├── includes/                 # Header, footer, auth_check, notifikasi helper
-├── notifikasi/               # Sistem notifikasi
-├── pesanan/                  # Pesanan & verifikasi
-├── profil/                   # Profil user
-├── ulasan/                   # Ulasan & rating
-├── assets/
-│   ├── css/style.css
-│   └── js/script.js
-├── uploads/
-│   ├── makanan/.gitkeep      # Folder upload foto donasi (harus writable)
-│   └── avatars/.gitkeep      # Folder upload avatar (harus writable)
-├── index.php                 # Landing page utama
-├── database_hosting.sql      # Schema DB untuk hosting (TANPA CREATE DATABASE)
-├── README.md
-├── DEPLOYMENT.md
-└── .gitignore
+Jalankan di folder project, setelah semua perubahan di-commit:
+
+```bash
+git archive --format=zip -o bagipangan-deploy.zip HEAD
 ```
 
-### 1.2 File yang TIDAK BOLEH di-upload (sudah dikecualikan di `.gitignore`)
+Isi paket diatur oleh `.gitattributes`, jadi hanya file yang dibutuhkan server yang ikut. Paket ini tidak berisi `config/config.php`, file SQL, dokumentasi, `migrate.php`, `mockup.html`, maupun foto unggahan.
 
-```
-❌ JANGAN upload:
-├── config/config.php         # Kredensial database hosting (BERSIFAT RAHASIA!)
-├── migrate.php               # Script migrasi hanya untuk lokal
-├── database.sql              # Schema DB lokal (pakai CREATE DATABASE)
-├── setup_pesanan.sql         # File SQL tambahan lokal
-├── mockup.html               # Prototipe desain
-├── PROGRESS-KELOMPOK.md      # Laporan progres tim
-├── .git/                     # Folder Git
-├── .gitignore
-├── logs/                     # Folder log error (dibuat otomatis)
-├── uploads/makanan/*         # File upload user (kecuali .gitkeep)
-└── uploads/avatars/*         # File upload avatar (kecuali .gitkeep)
-```
+### 1.2 Yang Tidak Boleh Ada di Server
+
+- `migrate.php`, `mockup.html`, semua file `.sql`, dan folder `.git/`
+- `config/config.php` tidak boleh masuk GitHub, tetapi **harus** ada di server (lihat bagian 3)
+
+File `.htaccess` di paket menolak akses ke `logs/php_error.log`, file `.sql`, file `.md`, dan `.git/`, serta mencegah script berjalan dari `uploads/`.
 
 ---
 
@@ -74,7 +62,7 @@ Dokumen ini menjelaskan langkah-langkah lengkap untuk mendeploy aplikasi BagiPan
 3. Klik tab **Import**
 4. Pilih file **`database_hosting.sql`** dari komputer lokal
 5. Klik **Go** / **Import**
-6. Pastikan semua 7 tabel terbuat: `users`, `kategori`, `donasi`, `pesanan`, `ulasan`, `notifikasi`, plus index tambahan
+6. Pastikan semua 6 tabel terbuat: `users`, `kategori`, `donasi`, `pesanan`, `ulasan`, `notifikasi`, plus index tambahan
 
 > **Catatan**: `database_hosting.sql` **TIDAK** berisi `CREATE DATABASE`, `DROP DATABASE`, atau `USE`. File ini aman di-import ke database yang sudah dibuat di panel hosting.
 
@@ -130,11 +118,9 @@ Folder ini harus **writable** oleh web server untuk upload foto.
 ### 4.1 Via File Manager (Direkt di Panel InfinityFree)
 
 1. Buka **File Manager** di Control Panel
-2. Masuk ke folder `htdocs` (atau `public_html`)
+2. Masuk ke folder `htdocs`
 3. Hapus file `index2.html` default InfinityFree jika ada
-4. Upload **SEMUA file & folder** dari daftar **1.1** (kecuali yang di 1.2)
-   - Bisa zip folder project lokal → upload zip → extract di File Manager
-   - Atau drag-drop folder per folder
+4. Unggah isi hasil ekstrak `bagipangan-deploy.zip` (bukan file zip-nya saja), termasuk `.htaccess`
 
 ### 4.2 Via FTP (Direkomendasikan untuk upload massal)
 
@@ -144,7 +130,7 @@ Folder ini harus **writable** oleh web server untuk upload foto.
 - Password: Password hosting (bukan password database!)
 - Port: `21` (Passive mode: ON)
 
-Upload seluruh isi folder project ke `/htdocs/` (root web).
+Unggah seluruh isi hasil ekstrak `bagipangan-deploy.zip` ke `/htdocs/` (root web).
 
 ---
 
@@ -228,7 +214,7 @@ Error log tersimpan di: `logs/php_error.log`
 ### 8.2 Error 500 Internal Server Error
 
 - Cek `logs/php_error.log`
-- Pastikan file `.htaccess` tidak ada konflik (InfinityFree tidak support `.htaccess` custom penuh)
+- Ganti nama `.htaccess` sementara. Kalau situs langsung normal, masalahnya ada di aturan `.htaccess`
 - Pastikan permission folder `uploads/` dan `logs/` = **755**
 
 ### 8.3 Upload Foto Gagal
@@ -240,7 +226,7 @@ Error log tersimpan di: `logs/php_error.log`
 
 ### 8.4 Session Tidak Tersimpan / Logout Otomatis
 
-- Pastikan `session_secure: true` di `config.php` (karena HTTPS)
+- Buka situs lewat `https://`. Dengan `session_secure: true`, login tidak tersimpan kalau situs dibuka lewat `http://`
 - Cek cookie `PHPSESSID` di browser → `Secure` & `SameSite=Lax`
 - InfinityFree kadang reset session saat deploy baru → user perlu login ulang
 
@@ -265,7 +251,7 @@ Sebelum go-live, pastikan:
 - [ ] Buat akun admin baru via `/auth/register.php` lalu update role ke `admin` via phpMyAdmin
 - [ ] Hapus/disable akun test development jika ada
 - [ ] Folder `uploads/` permission **755** (bukan 777)
-- [ ] Error logging aktif ke `logs/php_error.log`
+- [ ] Error logging aktif ke `logs/php_error.log`, dan URL file itu ditolak (403) saat dibuka di browser
 
 ---
 

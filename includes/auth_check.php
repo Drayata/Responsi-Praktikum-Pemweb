@@ -23,8 +23,29 @@ function current_user() {
     ];
 }
 
+// Samakan data session dengan database, supaya perubahan role atau
+// penghapusan akun oleh admin langsung berlaku tanpa menunggu logout
+function sinkron_session() {
+    global $pdo;
+    if (!is_logged_in()) {
+        return;
+    }
+    $stmt = $pdo->prepare("SELECT nama, role, foto FROM users WHERE id = ?");
+    $stmt->execute([$_SESSION['user_id']]);
+    $data = $stmt->fetch();
+
+    if (!$data) {
+        session_unset(); // akun sudah dihapus
+        return;
+    }
+    $_SESSION['user_nama'] = $data['nama'];
+    $_SESSION['user_role'] = $data['role'];
+    $_SESSION['user_foto'] = $data['foto'];
+}
+
 // Gunakan base_url() untuk redirect yang konsisten di localhost dan hosting
 function require_login($redirect_url = null) {
+    sinkron_session();
     if (!is_logged_in()) {
         $_SESSION['flash_error'] = 'Silakan masuk terlebih dahulu untuk mengakses halaman ini.';
         if ($redirect_url === null) {

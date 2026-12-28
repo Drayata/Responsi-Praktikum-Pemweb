@@ -25,3 +25,6 @@ Thumbs.db
 # Log & cache
 *.log
 error_log
+
+# Paket hosting hasil git archive
+bagipangan-deploy.zip

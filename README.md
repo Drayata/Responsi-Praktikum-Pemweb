@@ -64,7 +64,7 @@ Permasalahan yang diangkat:
 
 ### Modul Admin (`admin/`)
 - **Dashboard Admin (`index.php`):** Statistik total pengguna, penyedia, penerima, donasi, pesanan, ulasan.
-- **Kelola Pengguna (`users.php`):** Lihat, filter, nonaktifkan, hapus akun.
+- **Kelola Pengguna (`users.php`):** Lihat, filter, ubah role, hapus akun.
 - **Moderasi Donasi (`donasi.php`):** Hapus donasi yang tidak higienis/melanggar aturan.
 - **Kelola Kategori (`kategori.php`):** CRUD master data kategori makanan.
 
@@ -84,8 +84,9 @@ Permasalahan yang diangkat:
 | **Database** | MySQL / MariaDB (XAMPP) |
 | **Koneksi DB** | PDO (PHP Data Objects) dengan prepared statements |
 | **Frontend** | HTML5, CSS3 (Custom Properties, Flexbox, Grid), Vanilla ES6 JavaScript |
-| **Font** | Google Fonts: Inter, Anton |
-| **Ikon** | Inline SVG / Unicode emoji |
+| **Font** | Anton dan Plus Jakarta Sans, disimpan di `assets/fonts/` (lisensi OFL) |
+| **Ikon & Ilustrasi** | Inline SVG dan berkas SVG di `assets/img/` |
+| **Foto hero** | Domain publik (USAID Indonesia): [A successful shop owner](https://commons.wikimedia.org/wiki/File:A_successful_shop_owner.jpg) dan [Clean neighborhoods](https://commons.wikimedia.org/wiki/File:Clean_neighborhoods_(40737027912).jpg), dipotong mengikuti bentuk huruf di `assets/img/huruf-*.svg` |
 | **Web Server** | Apache (via XAMPP) |
 | **Password Hashing** | `password_hash()` / `password_verify()` (BCRYPT) |
 | **Session** | PHP `$_SESSION` untuk auth & flash message |
@@ -199,13 +200,22 @@ Responsi-Praktikum-Pemweb/
 ├── config/          # database.php (PDO config + base_url helper)
 ├── dampak/          # Halaman statistik dampak
 ├── donasi/          # CRUD donasi makanan (tambah, edit, hapus, riwayat)
-├── includes/        # header, footer, auth_check, notifikasi helper
+├── includes/
+│   ├── kepala.php            # Session, notifikasi, flash message, dan <head> untuk semua halaman
+│   ├── header.php            # Layout publik: navbar (footer.php penutupnya)
+│   ├── header_dashboard.php  # Layout dashboard: sidebar (footer_dashboard.php penutupnya)
+│   ├── form_donasi.php       # Form tambah/ubah donasi beserta pratinjaunya
+│   ├── tampilan.php          # Helper ilustrasi, badge status, format waktu, pemilih layout
+│   ├── auth_check.php        # Helper login dan role
+│   └── notifikasi.php        # Helper notifikasi
 ├── notifikasi/      # Daftar notifikasi & auto-refresh badge
 ├── pesanan/         # Buat pesanan, verifikasi, riwayat
 ├── profil/          # Profil user, edit, ganti password
 ├── ulasan/          # Tambah ulasan & rating
 ├── assets/
 │   ├── css/style.css
+│   ├── fonts/       # Anton, Plus Jakarta Sans, dan lisensinya
+│   ├── img/         # Ilustrasi SVG
 │   └── js/script.js
 ├── uploads/makanan/ # Foto donasi (auto-created)
 ├── database.sql     # Schema + seed data

@@ -53,7 +53,8 @@ CREATE TABLE IF NOT EXISTS `donasi` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
-    FOREIGN KEY (`kategori_id`) REFERENCES `kategori`(`id`) ON DELETE RESTRICT
+    FOREIGN KEY (`kategori_id`) REFERENCES `kategori`(`id`) ON DELETE RESTRICT,
+    INDEX `idx_donasi_status_waktu` (`status`, `batas_waktu`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. Tabel pesanan
@@ -68,7 +69,9 @@ CREATE TABLE IF NOT EXISTS `pesanan` (
     `waktu_pesan` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `waktu_ambil` DATETIME NULL,
     FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
-    FOREIGN KEY (`donasi_id`) REFERENCES `donasi`(`id`) ON DELETE CASCADE
+    FOREIGN KEY (`donasi_id`) REFERENCES `donasi`(`id`) ON DELETE CASCADE,
+    INDEX `idx_pesanan_user_status` (`user_id`, `status`),
+    INDEX `idx_pesanan_donasi_status` (`donasi_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 6. Tabel ulasan
@@ -82,7 +85,8 @@ CREATE TABLE IF NOT EXISTS `ulasan` (
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (`pesanan_id`) REFERENCES `pesanan`(`id`) ON DELETE CASCADE,
     FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
-    FOREIGN KEY (`donasi_id`) REFERENCES `donasi`(`id`) ON DELETE CASCADE
+    FOREIGN KEY (`donasi_id`) REFERENCES `donasi`(`id`) ON DELETE CASCADE,
+    INDEX `idx_ulasan_donasi` (`donasi_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 7. Tabel notifikasi
@@ -94,15 +98,9 @@ CREATE TABLE IF NOT EXISTS `notifikasi` (
     `link` VARCHAR(255) NULL,
     `is_read` TINYINT(1) DEFAULT 0,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+    FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
+    INDEX `idx_notifikasi_user_read` (`user_id`, `is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 8. Index tambahan untuk performa
-CREATE INDEX `idx_donasi_status_waktu` ON `donasi` (`status`, `batas_waktu`);
-CREATE INDEX `idx_pesanan_user_status` ON `pesanan` (`user_id`, `status`);
-CREATE INDEX `idx_pesanan_donasi_status` ON `pesanan` (`donasi_id`, `status`);
-CREATE INDEX `idx_notifikasi_user_read` ON `notifikasi` (`user_id`, `is_read`);
-CREATE INDEX `idx_ulasan_donasi` ON `ulasan` (`donasi_id`);
 
 -- CATATAN PENTING:
 -- JANGAN insert user default dengan password lemah di hosting production!

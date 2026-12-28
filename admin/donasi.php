@@ -2,12 +2,23 @@
 // admin/donasi.php - Moderasi Donasi
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
 require_login();
 require_role('admin');
 
-$root_path = base_url('');
 $page_title = 'Moderasi Donasi | Panel Admin';
+$menu_aktif = 'donasi';
+$judul = ['Moderasi', 'donasi'];
+$subjudul = 'Hapus donasi yang tidak layak atau melanggar aturan.';
+
+// Filter dibaca lebih dulu, supaya tetap terpasang setelah aksi di bawah
+$status_filter = $_GET['status'] ?? '';
+if (!is_string($status_filter) || !isset(STATUS_DONASI[$status_filter])) {
+    $status_filter = '';
+}
+$search = trim($_GET['search'] ?? '');
+$url_ini = 'donasi.php' . kueri(['status' => $status_filter, 'search' => $search]);
 
 // Proses aksi
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -34,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (PDOException $e) {
             $_SESSION['flash_error'] = 'Gagal menghapus donasi.';
         }
-        header('Location: ' . $root_path . '/admin/donasi.php');
+        header('Location: ' . base_url('admin/' . $url_ini));
         exit;
     }
 
@@ -49,22 +60,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_error'] = 'Gagal memperbarui status.';
             }
         }
-        header('Location: ' . $root_path . '/admin/donasi.php');
+        header('Location: ' . base_url('admin/' . $url_ini));
         exit;
     }
 }
 
-// Filter
-$status_filter = $_GET['status'] ?? '';
-$search = trim($_GET['search'] ?? '');
-
-$where = ["1=1"];
+$where = [syarat_status($status_filter)];
 $params = [];
-
-if ($status_filter !== '') {
-    $where[] = "d.status = ?";
-    $params[] = $status_filter;
-}
 
 if ($search !== '') {
     $where[] = "(d.nama_makanan LIKE ? OR u.nama LIKE ?)";
@@ -76,7 +78,7 @@ $where_sql = implode(' AND ', $where);
 
 // Ambil data donasi
 $stmt = $pdo->prepare("
-    SELECT d.*, k.nama_kategori, u.nama AS nama_penyedia
+    SELECT d.*, k.nama_kategori, k.slug, u.nama AS nama_penyedia
     FROM donasi d
     JOIN kategori k ON d.kategori_id = k.id
     JOIN users u ON d.user_id = u.id
@@ -85,113 +87,82 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute($params);
 $donasi_list = $stmt->fetchAll();
+$total_donasi = (int)$pdo->query("SELECT COUNT(*) FROM donasi")->fetchColumn();
 
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/header_dashboard.php';
 ?>
 
-<div class="wrap">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-        <h1>Moderasi Donasi Makanan</h1>
-        <a href="<?= $root_path ?>/admin/" class="btn">← Kembali ke Dashboard</a>
+<div class="alat">
+    <div class="chip-baris" role="group" aria-label="Saring status">
+        <a href="<?= htmlspecialchars('donasi.php' . kueri(['search' => $search])) ?>" class="btn-kecil btn-garis"<?= $status_filter === '' ? ' aria-current="true"' : '' ?>>Semua</a>
+        <?php foreach (STATUS_DONASI as $nilai => $label): ?>
+            <a href="<?= htmlspecialchars('donasi.php' . kueri(['status' => $nilai, 'search' => $search])) ?>" class="btn-kecil btn-garis"<?= $status_filter === $nilai ? ' aria-current="true"' : '' ?>><?= $label ?></a>
+        <?php endforeach; ?>
     </div>
-
-    <!-- Filter Form -->
-    <form method="GET" style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; padding: 16px; background: var(--white); border-radius: 12px; border: 1px solid var(--line);">
-        <input type="text" name="search" placeholder="Cari nama makanan atau penyedia..."
-               value="<?= htmlspecialchars($search) ?>"
-               style="flex: 1; min-width: 200px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-family: inherit;">
-        <select name="status" style="padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 8px; font-family: inherit; background: var(--white);">
-            <option value="">Semua Status</option>
-            <option value="tersedia" <?= $status_filter === 'tersedia' ? 'selected' : '' ?>>Tersedia</option>
-            <option value="habis" <?= $status_filter === 'habis' ? 'selected' : '' ?>>Habis</option>
-            <option value="kedaluwarsa" <?= $status_filter === 'kedaluwarsa' ? 'selected' : '' ?>>Kedaluwarsa</option>
-            <option value="dibatalkan" <?= $status_filter === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
-        </select>
-        <button type="submit" class="btn fill">Filter</button>
-        <a href="<?= $root_path ?>/admin/donasi.php" class="btn">Reset</a>
+    <form method="GET" action="donasi.php" class="alat-cari" role="search">
+        <?php if ($status_filter !== ''): ?><input type="hidden" name="status" value="<?= $status_filter ?>"><?php endif; ?>
+        <label for="search" class="sr">Cari donasi</label>
+        <input type="search" id="search" name="search" class="masukan masukan-cari" placeholder="Cari makanan atau penyedia" value="<?= htmlspecialchars($search) ?>">
     </form>
+</div>
 
-    <!-- Tabel Donasi -->
-    <div class="table-responsive">
-        <table class="data-table">
+<?php if (empty($donasi_list)): ?>
+    <div class="kartu kosong">
+        <h2>Tidak ada donasi yang cocok</h2>
+        <p>Coba kata pencarian atau status lain.</p>
+        <a href="donasi.php" class="btn btn-garis">Tampilkan semua</a>
+    </div>
+<?php else: ?>
+    <div class="kartu kartu-tabel" tabindex="0" role="region" aria-label="Tabel donasi">
+        <table class="tabel">
             <thead>
                 <tr>
-                    <th>#</th>
-                    <th>Foto</th>
-                    <th>Nama Makanan</th>
-                    <th>Kategori</th>
-                    <th>Penyedia</th>
-                    <th>Porsi</th>
-                    <th>Status</th>
-                    <th>Batas Waktu</th>
-                    <th>Aksi</th>
+                    <th scope="col">Makanan</th>
+                    <th scope="col">Porsi tersisa</th>
+                    <th scope="col">Ambil sebelum</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="sel-aksi">Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($donasi_list)): ?>
+                <?php foreach ($donasi_list as $d): $nama = htmlspecialchars($d['nama_makanan']); $status = status_donasi($d); ?>
                     <tr>
-                        <td colspan="9" style="text-align: center; padding: 40px; color: var(--muted);">Tidak ada donasi ditemukan</td>
+                        <th scope="row">
+                            <div class="sel-makanan">
+                                <div class="gambar gambar-kecil"><img src="<?= htmlspecialchars(gambar_makanan($d['foto'], $d['nama_makanan'], $d['slug'])) ?>" alt="" loading="lazy"></div>
+                                <div><strong><?= $nama ?></strong><span class="redup kecil"><?= htmlspecialchars($d['nama_penyedia']) ?></span></div>
+                            </div>
+                        </th>
+                        <td>
+                            <strong><?= $d['porsi_tersisa'] ?></strong> dari <?= $d['porsi_awal'] ?>
+                            <div class="batang" aria-hidden="true"><span style="--isi: <?= round($d['porsi_tersisa'] / max($d['porsi_awal'], 1) * 100) ?>%"></span></div>
+                        </td>
+                        <td><span class="jam"><?= jam($d['batas_waktu']) ?></span><span><?= hari_relatif($d['batas_waktu']) ?></span></td>
+                        <td>
+                            <form method="POST" action="<?= htmlspecialchars($url_ini) ?>">
+                                <input type="hidden" name="action" value="toggle_status">
+                                <input type="hidden" name="donasi_id" value="<?= $d['id'] ?>">
+                                <select name="new_status" class="tabel-pilih" aria-label="Status <?= $nama ?>" data-kirim>
+                                    <?php foreach (STATUS_DONASI as $nilai => $label): ?>
+                                        <option value="<?= $nilai ?>" <?= $status === $nilai ? 'selected' : '' ?>><?= $label ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <noscript><button type="submit" class="btn-kecil btn-garis">Simpan</button></noscript>
+                            </form>
+                        </td>
+                        <td>
+                            <form method="POST" action="<?= htmlspecialchars($url_ini) ?>" data-konfirmasi="" data-ya="Ya, hapus" data-tidak="Batal">
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="donasi_id" value="<?= $d['id'] ?>">
+                                <button type="submit" class="btn-kecil btn-hapus" aria-label="Hapus <?= $nama ?>">Hapus</button>
+                            </form>
+                        </td>
                     </tr>
-                <?php else: ?>
-                    <?php foreach ($donasi_list as $idx => $d): 
-                        $foto_src = !empty($d['foto']) && file_exists(upload_path('makanan') . $d['foto'])
-                            ? upload_url($d['foto'], 'makanan')
-                            : null;
-                        $status_label = match($d['status']) {
-                            'tersedia' => 'Tersedia',
-                            'habis' => 'Habis',
-                            'kedaluwarsa' => 'Kedaluwarsa',
-                            'dibatalkan' => 'Dibatalkan',
-                            default => ucfirst($d['status'])
-                        };
-                        $status_class = 'status-' . $d['status'];
-                    ?>
-                        <tr>
-                            <td><?= $idx + 1 ?></td>
-                            <td>
-                                <?php if ($foto_src): ?>
-                                    <img src="<?= $foto_src ?>" alt="" style="width: 50px; height: 50px; object-fit: cover; border-radius: 8px;">
-                                <?php else: ?>
-                                    <div style="width: 50px; height: 50px; background: linear-gradient(135deg, #FF6B3D, #f2b134); border-radius: 8px;"></div>
-                                <?php endif; ?>
-                            </td>
-                            <td><?= htmlspecialchars($d['nama_makanan']) ?></td>
-                            <td><?= htmlspecialchars($d['nama_kategori']) ?></td>
-                            <td><?= htmlspecialchars($d['nama_penyedia']) ?></td>
-                            <td><?= $d['porsi_tersisa'] ?> / <?= $d['porsi_awal'] ?></td>
-                            <td>
-                                <form method="POST" style="display: inline;">
-                                    <input type="hidden" name="action" value="toggle_status">
-                                    <input type="hidden" name="donasi_id" value="<?= $d['id'] ?>">
-                                    <select name="new_status" onchange="this.form.submit()"
-                                            style="padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; background: var(--white);">
-                                        <option value="tersedia" <?= $d['status'] === 'tersedia' ? 'selected' : '' ?>>Tersedia</option>
-                                        <option value="habis" <?= $d['status'] === 'habis' ? 'selected' : '' ?>>Habis</option>
-                                        <option value="kedaluwarsa" <?= $d['status'] === 'kedaluwarsa' ? 'selected' : '' ?>>Kedaluwarsa</option>
-                                        <option value="dibatalkan" <?= $d['status'] === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
-                                    </select>
-                                </form>
-                            </td>
-                            <td><?= date('d M H:i', strtotime($d['batas_waktu'])) ?></td>
-                            <td>
-                                <form method="POST" style="display: inline;" onsubmit="return confirm('Yakin ingin menghapus donasi ini? Foto dan data terkait (pesanan, ulasan) akan ikut terhapus.');">
-                                    <input type="hidden" name="action" value="delete">
-                                    <input type="hidden" name="donasi_id" value="<?= $d['id'] ?>">
-                                    <button type="submit" class="btn danger" style="font-size: 11px; padding: 6px 12px;">Hapus</button>
-                                </form>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+                <?php endforeach; ?>
             </tbody>
         </table>
     </div>
+    <p class="catatan-tabel">Menampilkan <?= count($donasi_list) ?> dari <?= $total_donasi ?> donasi. Menghapus donasi juga menghapus pesanan dan ulasannya. Donasi yang batas waktunya lewat selalu tampil sebagai kedaluwarsa.</p>
+<?php endif; ?>
 
-    <?php if (empty($donasi_list)): ?>
-        <div style="text-align: center; margin-top: 40px; color: var(--muted);">
-            <p>Tidak ada donasi yang cocok dengan filter.</p>
-        </div>
-    <?php endif; ?>
-</div>
-
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer_dashboard.php'; ?>

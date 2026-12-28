@@ -7,7 +7,7 @@ require_role(['penyedia', 'admin'], base_url('index.php'));
 
 $user_id = $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'];
-$id = (int)($_GET['id'] ?? 0);
+$id = (int)($_POST['id'] ?? 0); // hanya lewat form POST, bukan link
 
 if ($id > 0) {
     if ($user_role === 'admin') {

@@ -2,8 +2,8 @@
 // profil/index.php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
-$root_path = base_url('');
 require_login();
 
 $user_id = $_SESSION['user_id'];
@@ -12,157 +12,73 @@ $stmt->execute([$user_id]);
 $profile = $stmt->fetch();
 
 if (!$profile) {
-    header("Location: " . $root_path . "/auth/logout.php");
+    header("Location: " . base_url('auth/logout.php'));
     exit;
 }
 
-// Hitung statistik user jika penyedia
-$total_donasi = 0;
-$donasi_aktif = 0;
-if ($profile['role'] === 'penyedia') {
-    $st_total = $pdo->prepare("SELECT COUNT(*) FROM donasi WHERE user_id = ?");
-    $st_total->execute([$user_id]);
-    $total_donasi = $st_total->fetchColumn();
+$dashboard = punya_dashboard($profile);
 
-    $st_aktif = $pdo->prepare("SELECT COUNT(*) FROM donasi WHERE user_id = ? AND status = 'tersedia'");
-    $st_aktif->execute([$user_id]);
-    $donasi_aktif = $st_aktif->fetchColumn();
+// Ringkasan pesanan untuk penerima
+if (!$dashboard) {
+    $stmt = $pdo->prepare("
+        SELECT COALESCE(SUM(p.status = 'menunggu'), 0) AS aktif,
+               COALESCE(SUM(IF(p.status = 'selesai', p.jumlah_porsi, 0)), 0) AS diambil,
+               COALESCE(SUM(p.status = 'selesai' AND ul.id IS NULL), 0) AS belum_diulas,
+               MAX(IF(p.status = 'selesai' AND ul.id IS NULL, p.id, NULL)) AS id_belum_diulas
+        FROM pesanan p
+        LEFT JOIN ulasan ul ON ul.pesanan_id = p.id
+        WHERE p.user_id = ?
+    ");
+    $stmt->execute([$user_id]);
+    $ringkas = $stmt->fetch();
 }
 
 $page_title = 'Profil Saya';
-require_once __DIR__ . '/../includes/header.php';
+if ($dashboard) {
+    $judul = ['Profil', 'saya']; // di layout publik, judulnya nama pengguna
+}
+require_once path_header();
 
-$avatar_path = !empty($profile['foto']) && file_exists(upload_path('avatars') . $profile['foto'])
-    ? upload_url($profile['foto'], 'avatars')
-    : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23FF6B3D'/%3E%3Ctext x='50' y='58' font-family='sans-serif' font-size='38' fill='%23fff' text-anchor='middle'%3E" . strtoupper(substr($profile['nama'], 0, 1)) . "%3C/text%3E%3C/svg%3E";
+$tag_nama = $dashboard ? 'h2' : 'h1';
+$sebutan = ['penerima' => 'Penerima makanan', 'penyedia' => 'Penyedia makanan', 'admin' => 'Admin'][$profile['role']];
 ?>
 
-<div class="wrap">
-    <div class="page-header">
-        <h1>Profil Pengguna</h1>
-        <div style="display: flex; gap: 10px;">
-            <a href="edit.php" class="btn fill">Ubah Profil</a>
-            <a href="ganti-password.php" class="btn">Ganti Sandi</a>
-        </div>
-    </div>
-
-    <div class="profile-grid">
-        <!-- Sidebar Kartu Profil -->
-        <div class="card-box profile-sidebar">
-            <img src="<?= $avatar_path ?>" alt="Foto Profil" class="avatar-preview">
-            <h3 style="font-size: 26px;"><?= htmlspecialchars($profile['nama']) ?></h3>
-            <p style="color: var(--muted); font-size: 13px; margin: 4px 0 14px;"><?= htmlspecialchars($profile['email']) ?></p>
-            <span class="status-badge status-tersedia" style="text-transform: uppercase;">
-                Role: <?= htmlspecialchars($profile['role']) ?>
-            </span>
-
-            <?php if ($profile['role'] === 'penyedia'): ?>
-                <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); text-align: left;">
-                    <small style="color: var(--muted); text-transform: uppercase; font-size: 11px; font-weight: 600;">Kontribusi Makanan</small>
-                    <div style="display: flex; justify-content: space-between; margin-top: 8px;">
-                        <span>Total Donasi Dibuat:</span>
-                        <strong><?= $total_donasi ?></strong>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-top: 4px;">
-                        <span>Donasi Aktif:</span>
-                        <strong style="color: var(--orange);"><?= $donasi_aktif ?></strong>
-                    </div>
-                </div>
-            <?php endif; ?>
-        </div>
-
-        <!-- Detail Data Akun -->
-        <div class="card-box">
-            <h3 style="font-size: 24px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line);">
-                Informasi Kontak & Titik Ambil
-            </h3>
-
-            <div class="form-group">
-                <label>Nama Lengkap / Nama Entitas</label>
-                <div class="form-control" style="background: var(--white); font-weight: 500;">
-                    <?= htmlspecialchars($profile['nama']) ?>
-                </div>
+<div class="wadah isi">
+    <section class="kartu profil">
+        <div class="profil-foto"><?= avatar($profile['foto'], $profile['nama']) ?></div>
+        <div class="profil-isi">
+            <div>
+                <<?= $tag_nama ?>><?= htmlspecialchars($profile['nama']) ?></<?= $tag_nama ?>>
+                <p><?= $sebutan ?>, bergabung sejak <?= tanggal_panjang($profile['created_at']) ?></p>
             </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Alamat Email</label>
-                    <div class="form-control" style="background: var(--white);">
-                        <?= htmlspecialchars($profile['email']) ?>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label>Nomor WhatsApp / HP</label>
-                    <div class="form-control" style="background: var(--white);">
-                        <?= htmlspecialchars($profile['no_hp']) ?>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label>Alamat Penjemputan / Lokasi Domisili</label>
-                <div class="form-control" style="background: var(--white); min-height: 80px; white-space: pre-wrap;">
-                    <?= htmlspecialchars($profile['alamat']) ?>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label>Bergabung Sejak</label>
-                <p style="color: var(--muted); font-size: 13px;">
-                    <?= date('d F Y, H:i', strtotime($profile['created_at'])) ?> WIB
-                </p>
+            <dl class="data-diri">
+                <div><dt>Email</dt><dd><?= htmlspecialchars($profile['email']) ?></dd></div>
+                <div><dt>WhatsApp</dt><dd><?= htmlspecialchars(format_hp($profile['no_hp'])) ?></dd></div>
+                <div class="selebar"><dt>Alamat</dt><dd><?= nl2br(htmlspecialchars($profile['alamat'])) ?></dd></div>
+            </dl>
+            <div class="baris-tombol">
+                <a href="edit.php" class="btn btn-oranye">Ubah profil</a>
+                <a href="ganti-password.php" class="btn btn-garis">Ganti kata sandi</a>
             </div>
         </div>
-    </div>
+    </section>
+
+    <?php if (!$dashboard): ?>
+        <div class="kisi-3">
+            <article class="kartu ringkas">
+                <h2 class="label-kartu">Pesanan aktif</h2>
+                <div><span class="anton"><?= $ringkas['aktif'] ?></span><?php if ($ringkas['aktif'] > 0): ?><a href="<?= base_url('pesanan/riwayat.php') ?>">Lihat kode</a><?php endif; ?></div>
+            </article>
+            <article class="kartu ringkas">
+                <h2 class="label-kartu">Porsi sudah diambil</h2>
+                <div><span class="anton"><?= $ringkas['diambil'] ?></span><a href="<?= base_url('pesanan/riwayat.php') ?>">Lihat riwayat</a></div>
+            </article>
+            <article class="kartu ringkas">
+                <h2 class="label-kartu">Menunggu ulasan</h2>
+                <div><span class="anton"><?= $ringkas['belum_diulas'] ?></span><?php if ($ringkas['belum_diulas'] > 0): ?><a href="<?= base_url('ulasan/tambah.php?pesanan_id=' . $ringkas['id_belum_diulas']) ?>">Beri ulasan</a><?php endif; ?></div>
+            </article>
+        </div>
+    <?php endif; ?>
 </div>
-<?php if (($profile['role'] ?? '') === 'penerima'): ?>
-    <?php
-    $stmt_riwayat = $pdo->prepare("
-        SELECT p.*, d.nama_makanan, u.nama AS nama_penyedia,
-               (SELECT COUNT(*) FROM ulasan ul WHERE ul.pesanan_id = p.id) AS sudah_diulas
-        FROM pesanan p
-        JOIN donasi d ON p.donasi_id = d.id
-        JOIN users u ON d.user_id = u.id
-        WHERE p.user_id = ?
-        ORDER BY p.id DESC
-    ");
-    $stmt_riwayat->execute([$profile['id']]);
-    $riwayat_pesanan = $stmt_riwayat->fetchAll(PDO::FETCH_ASSOC);
-    ?>
 
-    <div class="wrap" style="max-width: 1000px; margin: 30px auto;">
-        <div style="background: #fff; padding: 28px; border-radius: 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.04);">
-            <h2 style="font-family: 'Anton', sans-serif; font-size: 1.8rem; margin-top: 0;">RIWAYAT KLAIM & ULASAN SAYA</h2>
-
-            <?php if (empty($riwayat_pesanan)): ?>
-                <p style="color: #666; margin: 0;">Belum ada riwayat pengambilan makanan.</p>
-            <?php else: ?>
-                <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
-                    <?php foreach ($riwayat_pesanan as $rp): ?>
-                        <div style="border: 1px solid #eee; border-radius: 16px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                            <div>
-                                <strong style="font-size: 1.05rem;"><?= htmlspecialchars($rp['nama_makanan']) ?></strong>
-                                <span style="color: #666; font-size: 0.9rem;"> • <?= (int)$rp['jumlah_porsi'] ?> porsi dari <?= htmlspecialchars($rp['nama_penyedia']) ?></span>
-                                <div style="margin-top: 4px; font-size: 0.85rem; color: #555;">
-                                    Kode Ambil: <strong><?= htmlspecialchars($rp['kode_ambil'] ?? '-') ?></strong> |
-                                    Status: <strong><?= strtoupper(htmlspecialchars($rp['status'])) ?></strong>
-                                </div>
-                            </div>
-
-                            <div>
-                                <?php if ($rp['status'] === 'selesai' && (int)$rp['sudah_diulas'] === 0): ?>
-                                    <a class="btn sm fill" href="../ulasan/tambah.php?pesanan_id=<?= $rp['id'] ?>">Beri Ulasan</a>
-                                <?php elseif ((int)$rp['sudah_diulas'] > 0): ?>
-                                    <span style="color: #2E7D32; font-weight: 600; font-size: 0.9rem;">✓ Sudah Diulas</span>
-                                <?php else: ?>
-                                    <span style="color: #888; font-size: 0.85rem;">Menunggu Selesai</span>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            <?php endif; ?>
-        </div>
-    </div>
-<?php endif; ?>
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once path_footer(); ?>

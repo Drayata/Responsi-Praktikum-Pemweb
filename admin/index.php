@@ -2,13 +2,15 @@
 // admin/index.php - Dashboard Admin
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
 require_login();
 require_role('admin');
 
-$root_path = base_url('');
-$page_title = 'Panel Admin | BagiPangan';
-$user = current_user();
+$page_title = 'Panel Admin';
+$menu_aktif = 'ringkasan';
+$judul = ['Ringkasan', 'hari ini'];
+$subjudul = HARI[(int)date('w')] . ', ' . tanggal_panjang('now');
 
 // Statistik untuk dashboard admin
 try {
@@ -17,82 +19,74 @@ try {
     $total_penerima = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'penerima'")->fetchColumn();
     $total_donasi = (int)$pdo->query("SELECT COUNT(*) FROM donasi")->fetchColumn();
     $donasi_aktif = (int)$pdo->query("SELECT COUNT(*) FROM donasi WHERE status = 'tersedia' AND batas_waktu > NOW()")->fetchColumn();
-    $total_pesanan = (int)$pdo->query("SELECT COUNT(*) FROM pesanan")->fetchColumn();
-    $pesanan_selesai = (int)$pdo->query("SELECT COUNT(*) FROM pesanan WHERE status = 'selesai'")->fetchColumn();
+    $jumlah_status = $pdo->query("SELECT status, COUNT(*) FROM pesanan GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR);
     $total_ulasan = (int)$pdo->query("SELECT COUNT(*) FROM ulasan")->fetchColumn();
+    $avg_rating = (float)$pdo->query("SELECT COALESCE(AVG(rating), 0) FROM ulasan")->fetchColumn();
 } catch (Exception $e) {
     $total_users = $total_penyedia = $total_penerima = 0;
     $total_donasi = $donasi_aktif = 0;
-    $total_pesanan = $pesanan_selesai = 0;
-    $total_ulasan = 0;
+    $jumlah_status = [];
+    $total_ulasan = $avg_rating = 0;
+}
+$total_pesanan = array_sum($jumlah_status);
+
+// Bagian bar status pesanan: jumlah, keterangan, warna
+$bagian_status = [
+    [$jumlah_status['selesai'] ?? 0, 'selesai', 'leaf'],
+    [$jumlah_status['menunggu'] ?? 0, 'menunggu diambil', 'mustard'],
+    [$jumlah_status['dibatalkan'] ?? 0, 'dibatalkan', 'rust'],
+];
+// Hanya ditampilkan kalau ada, supaya jumlahnya tetap pas
+if (!empty($jumlah_status['kedaluwarsa'])) {
+    $bagian_status[] = [$jumlah_status['kedaluwarsa'], 'kedaluwarsa', 'brown'];
 }
 
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/header_dashboard.php';
 ?>
 
-<div class="wrap">
-    <div class="page-header">
-        <h1>Panel Admin</h1>
-        <a href="<?= $root_path ?>" class="btn">Kembali ke Beranda</a>
-    </div>
-
-    <p class="text-muted" style="margin-bottom: 32px;">Kelola pengguna, donasi, kategori, dan moderasi platform BagiPangan.</p>
-
-    <!-- Stats Overview -->
-    <div class="stats" style="margin-bottom: 40px;">
-        <div class="stat">
-            <small>Total Pengguna</small>
-            <div>
-                <div class="n"><?= number_format($total_users) ?></div>
-                <p>Penyedia: <?= $total_penyedia ?> | Penerima: <?= $total_penerima ?></p>
-            </div>
+<div class="kisi-ringkasan">
+    <a href="users.php" class="kartu kotak-ringkasan">
+        <h2 class="label-kartu">Pengguna</h2>
+        <div>
+            <div class="anton"><?= angka($total_users) ?></div>
+            <p><?= angka($total_penyedia) ?> penyedia, <?= angka($total_penerima) ?> penerima</p>
         </div>
-        <div class="stat">
-            <small>Total Donasi</small>
-            <div>
-                <div class="n"><?= number_format($total_donasi) ?></div>
-                <p>Aktif: <?= $donasi_aktif ?> | Habis/Selesai: <?= $total_donasi - $donasi_aktif ?></p>
-            </div>
+    </a>
+    <a href="donasi.php" class="kartu kotak-ringkasan latar-oranye">
+        <h2 class="label-kartu">Donasi</h2>
+        <div>
+            <div class="anton"><?= angka($total_donasi) ?></div>
+            <p><?= angka($donasi_aktif) ?> masih aktif</p>
         </div>
-        <div class="stat">
-            <small>Total Pesanan</small>
-            <div>
-                <div class="n"><?= number_format($total_pesanan) ?></div>
-                <p>Selesai: <?= $pesanan_selesai ?> (<?= $total_pesanan > 0 ? round($pesanan_selesai / $total_pesanan * 100) : 0 ?>%)</p>
-            </div>
+    </a>
+    <article class="kartu kotak-ringkasan">
+        <h2 class="label-kartu">Pesanan</h2>
+        <div>
+            <div class="anton"><?= angka($total_pesanan) ?></div>
+            <p><?= angka($jumlah_status['selesai'] ?? 0) ?> selesai diambil</p>
         </div>
-        <div class="stat">
-            <small>Total Ulasan</small>
-            <div>
-                <div class="n"><?= number_format($total_ulasan) ?></div>
-                <p>Rating komunitas</p>
-            </div>
+    </article>
+    <article class="kartu kotak-ringkasan">
+        <h2 class="label-kartu">Ulasan</h2>
+        <div>
+            <div class="anton"><?= angka($total_ulasan) ?></div>
+            <p><?= $total_ulasan > 0 ? 'Rating ' . angka($avg_rating) . ' dari 5' : 'Belum ada rating' ?></p>
         </div>
-    </div>
-
-    <!-- Menu Admin -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
-        <a href="<?= $root_path ?>/admin/users.php" class="card" style="padding: 28px; text-decoration: none; transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 28px rgba(0,0,0,0.08)'" onmouseout="this.style.transform='';this.style.boxShadow=''">
-            <div style="font-size: 40px; margin-bottom: 12px;">👥</div>
-            <h3 style="margin-bottom: 8px;">Kelola Pengguna</h3>
-            <p class="text-muted">Lihat, filter, nonaktifkan, atau hapus akun pengguna</p>
-            <div style="margin-top: 16px; font-size: 12px; font-weight: 600; color: var(--orange);">Total: <?= number_format($total_users) ?> pengguna</div>
-        </a>
-
-        <a href="<?= $root_path ?>/admin/donasi.php" class="card" style="padding: 28px; text-decoration: none; transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 28px rgba(0,0,0,0.08)'" onmouseout="this.style.transform='';this.style.boxShadow=''">
-            <div style="font-size: 40px; margin-bottom: 12px;">🍽️</div>
-            <h3 style="margin-bottom: 8px;">Moderasi Donasi</h3>
-            <p class="text-muted">Hapus donasi tidak higienis atau melanggar aturan</p>
-            <div style="margin-top: 16px; font-size: 12px; font-weight: 600; color: var(--orange);">Aktif: <?= number_format($donasi_aktif) ?> donasi</div>
-        </a>
-
-        <a href="<?= $root_path ?>/admin/kategori.php" class="card" style="padding: 28px; text-decoration: none; transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 28px rgba(0,0,0,0.08)'" onmouseout="this.style.transform='';this.style.boxShadow=''">
-            <div style="font-size: 40px; margin-bottom: 12px;">🏷️</div>
-            <h3 style="margin-bottom: 8px;">Kelola Kategori</h3>
-            <p class="text-muted">Tambah, edit, atau hapus kategori makanan</p>
-            <div style="margin-top: 16px; font-size: 12px; font-weight: 600; color: var(--orange);">Kelola master data</div>
-        </a>
-    </div>
+    </article>
 </div>
 
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<section class="kartu panel status-pesanan">
+    <h2>Status <?= angka($total_pesanan) ?> pesanan</h2>
+    <div class="pita<?= $total_pesanan === 0 ? ' pita-kosong' : '' ?>" aria-hidden="true">
+        <?php foreach ($bagian_status as [$jumlah, , $warna]): if ($jumlah > 0): ?>
+            <span style="--n: <?= $jumlah ?>; --warna: var(--<?= $warna ?>)"></span>
+        <?php endif; endforeach; ?>
+    </div>
+    <div class="legenda">
+        <?php foreach ($bagian_status as [$jumlah, $keterangan, $warna]): ?>
+            <span><i style="--warna: var(--<?= $warna ?>)" aria-hidden="true"></i><span><strong><?= angka($jumlah) ?></strong> <?= $keterangan ?></span></span>
+        <?php endforeach; ?>
+    </div>
+</section>
+
+<?php require_once __DIR__ . '/../includes/footer_dashboard.php'; ?>

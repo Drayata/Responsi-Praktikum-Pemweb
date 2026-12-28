@@ -1,0 +1,4 @@
+# Folder ini hanya berisi foto, jadi tidak boleh menjalankan script
+<FilesMatch "\.(php\d*|phtml|phar)$">
+    Require all denied
+</FilesMatch>

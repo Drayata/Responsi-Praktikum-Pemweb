@@ -3,24 +3,58 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/notifikasi.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
 require_login();
 require_role('penerima');
 
-$root_path = base_url('');
-$page_title = 'Beri Ulasan | BagiPangan';
+$page_title = 'Beri Ulasan';
+$menu_aktif = 'pesanan';
 $user = current_user();
+
+// Setelah ulasan tersimpan, halaman dimuat ulang dengan ?terkirim=PESANAN_ID
+if (isset($_GET['terkirim'])) {
+    $stmt = $pdo->prepare("
+        SELECT ul.rating, u.nama AS nama_penyedia
+        FROM ulasan ul
+        JOIN donasi d ON ul.donasi_id = d.id
+        JOIN users u ON d.user_id = u.id
+        WHERE ul.pesanan_id = ? AND ul.user_id = ?
+    ");
+    $stmt->execute([$_GET['terkirim'], $user['id']]);
+    $ulasan = $stmt->fetch();
+
+    if (!$ulasan) {
+        header('Location: ' . base_url('pesanan/riwayat.php'));
+        exit;
+    }
+
+    $page_title = 'Ulasan Terkirim';
+    require_once __DIR__ . '/../includes/header.php';
+    ?>
+    <div class="wadah isi">
+        <section class="panel-hasil latar-mustard">
+            <h1>Ulasan terkirim</h1>
+            <p class="rincian">Kamu memberi <?= $ulasan['rating'] ?> bintang. <?= htmlspecialchars($ulasan['nama_penyedia']) ?> sudah menerima pemberitahuannya.</p>
+            <a href="<?= base_url('pesanan/riwayat.php') ?>" class="btn btn-hitam">Kembali ke pesanan</a>
+        </section>
+    </div>
+    <?php
+    require_once __DIR__ . '/../includes/footer.php';
+    exit;
+}
 
 $pesanan_id = $_GET['pesanan_id'] ?? 0;
 $pesanan = null;
-$donasi = null;
 
 // Validasi pesanan
 if ($pesanan_id > 0) {
     $stmt = $pdo->prepare("
-        SELECT p.*, d.nama_makanan, d.foto, d.user_id AS penyedia_id
+        SELECT p.*, d.nama_makanan, d.foto, d.user_id AS penyedia_id, k.slug, u.nama AS nama_penyedia
         FROM pesanan p
         JOIN donasi d ON p.donasi_id = d.id
+        JOIN kategori k ON d.kategori_id = k.id
+        JOIN users u ON d.user_id = u.id
         WHERE p.id = ? AND p.user_id = ? AND p.status = 'selesai'
     ");
     $stmt->execute([$pesanan_id, $user['id']]);
@@ -29,7 +63,7 @@ if ($pesanan_id > 0) {
 
 if (!$pesanan) {
     $_SESSION['flash_error'] = 'Pesanan tidak ditemukan, belum selesai, atau bukan milikmu.';
-    header('Location: ' . $root_path . '/pesanan/riwayat.php');
+    header('Location: ' . base_url('pesanan/riwayat.php'));
     exit;
 }
 
@@ -40,16 +74,16 @@ $existing = $stmt->fetch();
 
 if ($existing) {
     $_SESSION['flash_error'] = 'Kamu sudah memberikan ulasan untuk pesanan ini.';
-    header('Location: ' . $root_path . '/pesanan/riwayat.php');
+    header('Location: ' . base_url('pesanan/riwayat.php'));
     exit;
 }
 
 // Proses form submit
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $rating = max(1, min(5, (int)($_POST['rating'] ?? 0)));
+    $rating = (int)($_POST['rating'] ?? 0);
     $komentar = trim($_POST['komentar'] ?? '');
 
-    if ($rating < 1) {
+    if ($rating < 1 || $rating > 5) {
         $_SESSION['flash_error'] = 'Pilih rating bintang (1-5).';
     } else {
         try {
@@ -62,14 +96,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Notifikasi ke penyedia
             if (!empty($pesanan['penyedia_id'])) {
                 kirim_notifikasi($pdo, $pesanan['penyedia_id'],
-                    'Ulasan Baru',
-                    $user['nama'] . ' memberikan rating ' . $rating . ' bintang untuk ' . $pesanan['nama_makanan'],
-                    $root_path . '/donasi/riwayat.php'
+                    'Ulasan baru',
+                    $user['nama'] . ' memberi ' . $rating . ' bintang untuk ' . $pesanan['nama_makanan'] . '.',
+                    base_url('donasi/riwayat.php')
                 );
             }
 
-            $_SESSION['flash_success'] = 'Terima kasih atas ulasanmu!';
-            header('Location: ' . $root_path . '/pesanan/riwayat.php');
+            header('Location: ' . base_url('ulasan/tambah.php?terkirim=' . $pesanan['id']));
             exit;
         } catch (PDOException $e) {
             $_SESSION['flash_error'] = 'Gagal menyimpan ulasan.';
@@ -77,101 +110,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$kata_rating = [1 => 'Sangat buruk', 'Buruk', 'Cukup', 'Baik', 'Sangat baik'];
+$rating_isian = (int)($_POST['rating'] ?? 0);
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="wrap" style="max-width: 600px;">
-    <h1>Beri Ulasan</h1>
-
-    <div class="card" style="padding: 24px; margin-top: 16px;">
-        <div style="display: flex; gap: 16px; align-items: start; margin-bottom: 24px;">
-            <div style="width: 80px; height: 80px; border-radius: 12px; background: linear-gradient(135deg, #FF6B3D, #f2b134); flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px;">
-                🍽️
-            </div>
-            <div style="flex: 1;">
-                <h3 style="margin-bottom: 4px;"><?= htmlspecialchars($pesanan['nama_makanan']) ?></h3>
-                <p class="text-muted" style="font-size: 13px;">Pesanan: <?= htmlspecialchars($pesanan['kode_pesanan']) ?></p>
-                <p class="text-muted" style="font-size: 13px;">Diambil: <?= date('d M H:i', strtotime($pesanan['waktu_ambil'])) ?></p>
-            </div>
+<div class="wadah isi">
+    <div class="dua-sisi ulasan">
+        <div class="gambar">
+            <img src="<?= htmlspecialchars(gambar_makanan($pesanan['foto'], $pesanan['nama_makanan'], $pesanan['slug'])) ?>" alt="">
         </div>
+        <section class="kartu">
+            <h1>Bagaimana rasanya?</h1>
+            <p><?= htmlspecialchars($pesanan['nama_makanan']) ?> dari <?= htmlspecialchars($pesanan['nama_penyedia']) ?><?php if ($pesanan['waktu_ambil']): ?>, diambil <?= date('j', strtotime($pesanan['waktu_ambil'])) . ' ' . BULAN[(int)date('n', strtotime($pesanan['waktu_ambil']))] ?> pukul <?= jam($pesanan['waktu_ambil']) ?><?php endif; ?>.</p>
 
-        <form method="POST">
-            <div style="margin-bottom: 20px;">
-                <label style="display: block; margin-bottom: 12px; font-weight: 600;">Rating</label>
-                <div style="display: flex; gap: 8px;">
-                    <?php for ($i = 1; $i <= 5; $i++): ?>
-                        <button type="button" class="star-btn" data-value="<?= $i ?>"
-                                style="background: none; border: none; font-size: 32px; cursor: pointer; color: #ddd; transition: color 0.2s;"
-                                onclick="setRating(<?= $i ?>)">
-                            ★
-                        </button>
-                    <?php endfor; ?>
+            <form method="POST">
+                <fieldset>
+                    <legend class="sr">Rating</legend>
+                    <div class="bintang">
+                        <?php foreach ($kata_rating as $nilai => $kata): ?>
+                            <label class="pilihan">
+                                <input type="radio" name="rating" value="<?= $nilai ?>" data-kata="<?= $kata ?>" aria-label="<?= "$nilai bintang, $kata" ?>" <?= $rating_isian === $nilai ? 'checked' : '' ?> required>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l3 6.3 6.9.9-5.1 4.8 1.3 6.9L12 17.7l-6.1 3.4 1.3-6.9L2.1 9.4l6.9-.9z"></path></svg>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </fieldset>
+                <p id="kataBintang" class="kata-bintang" role="status"><?= $kata_rating[$rating_isian] ?? 'Pilih 1 sampai 5 bintang.' ?></p>
+                <div class="kolom">
+                    <label for="komentar">Komentar (opsional)</label>
+                    <textarea id="komentar" name="komentar" class="masukan" rows="4" placeholder="Rasa, kebersihan, atau pelayanan penyedia"><?= htmlspecialchars($_POST['komentar'] ?? '') ?></textarea>
                 </div>
-                <input type="hidden" name="rating" id="rating_input" value="0">
-                <p id="rating_text" class="text-muted" style="font-size: 13px; margin-top: 8px;">Klik bintang untuk memberi rating</p>
-            </div>
-
-            <div style="margin-bottom: 24px;">
-                <label for="komentar" style="display: block; margin-bottom: 8px; font-weight: 600;">Komentar (opsional)</label>
-                <textarea id="komentar" name="komentar" rows="4"
-                          placeholder="Bagaimana pengalamanmu mengambil makanan ini? Rasa, pelayanan, kebersihan..."
-                          style="width: 100%; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: 12px; font-family: inherit; font-size: 14px;"></textarea>
-            </div>
-
-            <div style="display: flex; gap: 12px;">
-                <a href="<?= $root_path ?>/pesanan/riwayat.php" class="btn">Batal</a>
-                <button type="submit" class="btn fill" style="flex: 1;">Kirim Ulasan</button>
-            </div>
-        </form>
+                <div class="baris-tombol">
+                    <button type="submit" class="btn btn-oranye">Kirim ulasan</button>
+                    <a href="<?= base_url('pesanan/riwayat.php') ?>" class="btn btn-garis">Batal</a>
+                </div>
+            </form>
+        </section>
     </div>
 </div>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
-
-<script>
-const stars = document.querySelectorAll('.star-btn');
-const ratingInput = document.getElementById('rating_input');
-const ratingText = document.getElementById('rating_text');
-
-const texts = {
-    1: 'Sangat Buruk - Tidak memuaskan',
-    2: 'Buruk - Banyak kekurangan',
-    3: 'Cukup - Standar biasa',
-    4: 'Baik - Memuaskan',
-    5: 'Sangat Baik - Luar biasa!'
-};
-
-function setRating(value) {
-    ratingInput.value = value;
-    ratingText.textContent = texts[value];
-
-    stars.forEach(star => {
-        const starValue = parseInt(star.dataset.value);
-        if (starValue <= value) {
-            star.style.color = '#FF6B3D';
-            star.style.transform = 'scale(1.2)';
-        } else {
-            star.style.color = '#ddd';
-            star.style.transform = 'scale(1)';
-        }
-    });
-}
-
-// Keyboard support
-stars.forEach(star => {
-    star.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setRating(parseInt(star.dataset.value));
-        }
-    });
-});
-</script>
-
-<style>
-.star-btn:focus-visible {
-    outline: 2px solid var(--orange);
-    outline-offset: 2px;
-    border-radius: 4px;
-}
-</style>
