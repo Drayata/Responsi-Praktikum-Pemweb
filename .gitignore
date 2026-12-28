@@ -26,9 +26,5 @@ Thumbs.db
 *.log
 error_log
 
-# Bahan kerja redesign
-desain/
-PROMPT-REDESIGN-BAGIPANGAN.md
-
 # Paket hosting hasil git archive
 bagipangan-deploy.zip
