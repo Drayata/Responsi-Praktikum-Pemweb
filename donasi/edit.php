@@ -2,8 +2,8 @@
 // donasi/edit.php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
-$root_path = base_url('');
 require_role(['penyedia', 'admin'], base_url('index.php'));
 
 $user_id = $_SESSION['user_id'];
@@ -31,7 +31,7 @@ if (!$donasi) {
     exit;
 }
 
-$kategori_list = $pdo->query("SELECT * FROM kategori ORDER BY nama_kategori ASC")->fetchAll();
+$kategori_list = $pdo->query("SELECT * FROM kategori ORDER BY id ASC")->fetchAll();
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -48,11 +48,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Semua kolom yang ditandai bintang wajib diisi!';
     } elseif (!in_array($status, ['tersedia', 'habis', 'kedaluwarsa', 'dibatalkan'])) {
         $error = 'Status donasi tidak valid!';
+    } elseif ($porsi_awal < 1 || $porsi_tersisa > $porsi_awal) {
+        $error = 'Porsi tersisa tidak boleh melebihi porsi awal!';
+    } elseif ($status === 'tersedia' && strtotime($batas_waktu) <= time()) {
+        $error = 'Batas waktu harus di waktu yang akan datang jika status masih tersedia!';
     } else {
+        // Porsi 0 berarti habis
+        if ($status === 'tersedia' && $porsi_tersisa === 0) {
+            $status = 'habis';
+        }
+
         $foto_name = $donasi['foto'];
 
         // Cek upload foto baru
-        if (isset($_FILES['foto']) && $_FILES['foto']['error'] === UPLOAD_ERR_OK) {
+        $kode_upload = $_FILES['foto']['error'] ?? UPLOAD_ERR_NO_FILE;
+        if ($kode_upload === UPLOAD_ERR_INI_SIZE) {
+            $error = 'Ukuran file foto melebihi batas server!';
+        } elseif ($kode_upload !== UPLOAD_ERR_OK && $kode_upload !== UPLOAD_ERR_NO_FILE) {
+            $error = 'Foto gagal diunggah, silakan coba lagi!';
+        } elseif ($kode_upload === UPLOAD_ERR_OK) {
             $file_tmp = $_FILES['foto']['tmp_name'];
             $file_name = $_FILES['foto']['name'];
             $file_size = $_FILES['foto']['size'];
@@ -88,97 +102,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+
+    // Jika ada error, tampilkan lagi isian terakhir di form
+    $donasi = array_merge($donasi, [
+        'nama_makanan'  => $nama_makanan,
+        'kategori_id'   => $kategori_id,
+        'porsi_awal'    => $porsi_awal,
+        'porsi_tersisa' => $porsi_tersisa,
+        'batas_waktu'   => $batas_waktu,
+        'alamat_ambil'  => $alamat_ambil,
+        'deskripsi'     => $deskripsi,
+        'status'        => $status,
+    ]);
 }
 
-$page_title = 'Ubah Donasi Makanan';
-require_once __DIR__ . '/../includes/header.php';
+$isian = $donasi;
+$mode_ubah = true;
+$foto_lama = foto_unggahan($donasi['foto'], 'makanan');
 
-// Format datetime-local
-$dt_value = date('Y-m-d\TH:i', strtotime($donasi['batas_waktu']));
-?>
+// Admin bisa mengubah donasi orang lain, jadi namanya diambil dari pemilik donasi
+$stmt = $pdo->prepare("SELECT nama FROM users WHERE id = ?");
+$stmt->execute([$donasi['user_id']]);
+$nama_penyedia = $stmt->fetchColumn();
 
-<div class="wrap">
-    <div class="page-header">
-        <h1>Ubah Donasi Makanan</h1>
-        <a href="riwayat.php" class="btn">Kembali ke Daftar</a>
-    </div>
-
-    <div class="card-box" style="max-width: 680px; margin: 0 auto;">
-        <?php if (!empty($error)): ?>
-            <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
-        <?php endif; ?>
-
-        <form method="POST" action="edit.php?id=<?= $id ?>" enctype="multipart/form-data">
-            <div class="form-group">
-                <label for="nama_makanan">Nama Makanan Surplus *</label>
-                <input type="text" id="nama_makanan" name="nama_makanan" class="form-control" value="<?= htmlspecialchars($donasi['nama_makanan']) ?>" required>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="kategori_id">Kategori *</label>
-                    <select id="kategori_id" name="kategori_id" class="form-control" required>
-                        <?php foreach ($kategori_list as $kat): ?>
-                            <option value="<?= $kat['id'] ?>" <?= $donasi['kategori_id'] == $kat['id'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($kat['nama_kategori']) ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="status">Status Ketersediaan *</label>
-                    <select id="status" name="status" class="form-control" required>
-                        <option value="tersedia" <?= $donasi['status'] === 'tersedia' ? 'selected' : '' ?>>Tersedia</option>
-                        <option value="habis" <?= $donasi['status'] === 'habis' ? 'selected' : '' ?>>Habis</option>
-                        <option value="kedaluwarsa" <?= $donasi['status'] === 'kedaluwarsa' ? 'selected' : '' ?>>Kedaluwarsa</option>
-                        <option value="dibatalkan" <?= $donasi['status'] === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group">
-                    <label for="porsi_tersisa">Porsi Tersisa *</label>
-                    <input type="number" id="porsi_tersisa" name="porsi_tersisa" min="0" max="500" class="form-control" value="<?= htmlspecialchars($donasi['porsi_tersisa']) ?>" required>
-                </div>
-                <div class="form-group">
-                    <label for="porsi_awal">Porsi Awal Disumbangkan *</label>
-                    <input type="number" id="porsi_awal" name="porsi_awal" min="1" max="500" class="form-control" value="<?= htmlspecialchars($donasi['porsi_awal']) ?>" required>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="batas_waktu">Batas Waktu Pengambilan *</label>
-                <input type="datetime-local" id="batas_waktu" name="batas_waktu" class="form-control" value="<?= $dt_value ?>" required>
-            </div>
-
-            <div class="form-group">
-                <label for="alamat_ambil">Titik Pengambilan / Alamat *</label>
-                <textarea id="alamat_ambil" name="alamat_ambil" class="form-control" rows="2" required><?= htmlspecialchars($donasi['alamat_ambil']) ?></textarea>
-            </div>
-
-            <div class="form-group">
-                <label for="deskripsi">Keterangan / Kondisi Makanan</label>
-                <textarea id="deskripsi" name="deskripsi" class="form-control" rows="3"><?= htmlspecialchars($donasi['deskripsi']) ?></textarea>
-            </div>
-
-            <div class="form-group">
-                <label for="foto">Ubah Foto Makanan (Opsional)</label>
-                <?php if (!empty($donasi['foto']) && file_exists(upload_path('makanan') . $donasi['foto'])): ?>
-                    <div style="margin-bottom: 10px;">
-                        <img src="<?= upload_url($donasi['foto'], 'makanan') ?>" alt="Foto Makanan" style="height: 100px; border-radius: 12px; object-fit: cover;">
-                    </div>
-                <?php endif; ?>
-                <input type="file" id="foto" name="foto" accept="image/*" class="form-control">
-            </div>
-
-            <div style="display: flex; gap: 12px; margin-top: 24px;">
-                <button type="submit" class="btn fill" style="flex: 1; padding: 14px;">Simpan Perubahan</button>
-                <a href="riwayat.php" class="btn" style="padding: 14px 28px;">Batal</a>
-            </div>
-        </form>
-    </div>
-</div>
-
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+$page_title = 'Ubah Donasi';
+$menu_aktif = 'donasi';
+$judul = ['Ubah', 'donasi'];
+require_once __DIR__ . '/../includes/header_dashboard.php';
+require __DIR__ . '/../includes/form_donasi.php';
+require_once __DIR__ . '/../includes/footer_dashboard.php';

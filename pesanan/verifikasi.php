@@ -3,29 +3,33 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/notifikasi.php';
+require_once __DIR__ . '/../includes/tampilan.php';
 
 require_login();
 require_role(['penyedia', 'admin']);
 
-$root_path = base_url('');
-$page_title = 'Verifikasi Pengambilan | BagiPangan';
+$page_title = 'Verifikasi Pengambilan';
+$menu_aktif = 'verifikasi';
+$judul = ['Verifikasi', 'pengambilan'];
+$subjudul = 'Minta penerima menunjukkan kodenya, lalu ketik di sini.';
 $user = current_user();
 
 $pesanan = null;
-$donasi = null;
-$error = '';
+$kode = '';
+$gagal = '';  // tampil di panel kode, bukan di atas halaman seperti $error
 $success = '';
 
 // Proses verifikasi
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $kode = trim($_POST['kode_pesanan'] ?? '');
+    $kode = strtoupper(trim($_POST['kode_pesanan'] ?? ''));
 
     if ($kode) {
         // Cari pesanan berdasarkan kode
         $stmt = $pdo->prepare("
-            SELECT p.*, d.nama_makanan, d.user_id AS penyedia_id
+            SELECT p.*, d.nama_makanan, d.user_id AS penyedia_id, u.nama AS nama_penerima
             FROM pesanan p
             JOIN donasi d ON p.donasi_id = d.id
+            JOIN users u ON p.user_id = u.id
             WHERE p.kode_pesanan = ? AND p.status = 'menunggu'
         ");
         $stmt->execute([$kode]);
@@ -34,30 +38,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pesanan) {
             // Cek apakah user adalah pemilik donasi (kecuali admin)
             if ($user['role'] !== 'admin' && $pesanan['penyedia_id'] != $user['id']) {
-                $error = 'Kode pesanan tidak ditemukan untuk donasi milikmu.';
+                $gagal = 'Kode ini bukan untuk donasimu. Cek lagi angkanya.';
             } else {
                 try {
-                    // Update status pesanan
-                    $stmt = $pdo->prepare("UPDATE pesanan SET status = 'selesai', waktu_ambil = NOW() WHERE id = ?");
+                    // Update status pesanan, hanya jika belum dibatalkan penerima
+                    $stmt = $pdo->prepare("UPDATE pesanan SET status = 'selesai', waktu_ambil = NOW() WHERE id = ? AND status = 'menunggu'");
                     $stmt->execute([$pesanan['id']]);
 
-                    // Notifikasi ke penerima untuk ulasan
-                    kirim_notifikasi($pdo, $pesanan['user_id'],
-                        'Pengambilan Selesai',
-                        'Makanan ' . $pesanan['nama_makanan'] . ' telah diambil. Silakan berikan ulasan!',
-                        $root_path . '/ulasan/tambah.php?pesanan_id=' . $pesanan['id']
-                    );
+                    if ($stmt->rowCount() === 0) {
+                        $gagal = 'Pesanan ini baru saja dibatalkan atau sudah selesai.';
+                    } else {
+                        // Notifikasi ke penerima untuk ulasan
+                        kirim_notifikasi($pdo, $pesanan['user_id'],
+                            $pesanan['nama_makanan'] . ' sudah diambil',
+                            'Beri ulasan supaya penyedia tahu bagaimana rasanya.',
+                            base_url('ulasan/tambah.php?pesanan_id=' . $pesanan['id'])
+                        );
 
-                    $success = 'Verifikasi berhasil! Pesanan ' . htmlspecialchars($pesanan['kode_pesanan']) . ' untuk ' . htmlspecialchars($pesanan['nama_makanan']) . ' sekarang selesai.';
+                        $success = $pesanan['kode_pesanan'] . ' cocok. ' . $pesanan['jumlah_porsi'] . ' porsi untuk ' . $pesanan['nama_penerima'] . ' selesai diambil.';
+                        $kode = ''; // siap untuk kode berikutnya
+                    }
                 } catch (PDOException $e) {
-                    $error = 'Gagal memverifikasi pengambilan.';
+                    $gagal = 'Gagal memverifikasi pengambilan.';
                 }
             }
         } else {
-            $error = 'Kode pesanan tidak valid, sudah selesai, atau dibatalkan.';
+            $gagal = 'Kode tidak ditemukan, sudah dipakai, atau dibatalkan. Cek lagi angkanya.';
         }
     } else {
-        $error = 'Masukkan kode pesanan.';
+        $gagal = 'Masukkan kode pesanan.';
     }
 }
 
@@ -73,73 +82,40 @@ $stmt = $pdo->prepare("
 $stmt->execute([$user['id']]);
 $pesanan_menunggu = $stmt->fetchAll();
 
-require_once __DIR__ . '/../includes/header.php';
+require_once __DIR__ . '/../includes/header_dashboard.php';
 ?>
 
-<div class="wrap" style="max-width: 800px;">
-    <h1>Verifikasi Pengambilan</h1>
-    <p class="text-muted">Masukkan kode pengambilan yang ditunjukkan penerima untuk mengonfirmasi serah terima.</p>
+<form method="POST" action="verifikasi.php" class="papan-kode<?= $success ? ' cocok' : '' ?>">
+    <label for="kode_pesanan" class="sr">Kode pengambilan</label>
+    <input type="text" id="kode_pesanan" name="kode_pesanan" value="<?= htmlspecialchars($kode) ?>" placeholder="BP-0000" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="hasilKode" required>
+    <p id="hasilKode" role="<?= $gagal ? 'alert' : 'status' ?>"><?= htmlspecialchars($gagal ?: $success) ?></p>
+    <button type="submit" class="btn btn-hitam">Verifikasi kode</button>
+</form>
 
-    <div class="card" style="margin-top: 24px; padding: 24px;">
-        <h3 style="margin-bottom: 16px;">Verifikasi Kode</h3>
-        <form method="POST" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: end;">
-            <div style="flex: 1; min-width: 200px;">
-                <label for="kode_pesanan" style="display: block; margin-bottom: 8px;">Kode Pengambilan</label>
-                <input type="text" id="kode_pesanan" name="kode_pesanan" placeholder="Contoh: BP-4892"
-                       style="text-transform: uppercase; font-family: 'Anton', sans-serif; letter-spacing: 2px; font-size: 18px;"
-                       autocomplete="off" required>
-            </div>
-            <button type="submit" class="btn fill" style="width: 180px;">Verifikasi</button>
-        </form>
-
-        <?php if ($error): ?>
-            <div class="alert alert-danger" style="margin-top: 16px;">
-                <strong>Gagal:</strong> <?= htmlspecialchars($error) ?>
-            </div>
-        <?php endif; ?>
-
-        <?php if ($success): ?>
-            <div class="alert alert-success" style="margin-top: 16px;">
-                <strong>Berhasil:</strong> <?= $success ?>
-            </div>
-        <?php endif; ?>
+<h2 class="judul-menunggu">Menunggu diambil</h2>
+<?php if (empty($pesanan_menunggu)): ?>
+    <div class="kartu kosong">
+        <h3>Semua pesanan sudah diambil</h3>
+        <p>Pesanan baru akan muncul di sini.</p>
+        <a href="<?= base_url('donasi/riwayat.php') ?>" class="btn btn-garis">Kelola donasi</a>
     </div>
+<?php else: ?>
+    <div class="kisi-menunggu">
+        <?php foreach ($pesanan_menunggu as $p): ?>
+            <article class="kartu menunggu">
+                <div>
+                    <h3><?= htmlspecialchars($p['nama_penerima']) ?></h3>
+                    <strong><?= $p['jumlah_porsi'] ?> porsi</strong> <?= htmlspecialchars($p['nama_makanan']) ?><br>
+                    <span class="redup">
+                        Dipesan <?= hari_relatif($p['waktu_pesan']) === 'Hari ini' ? '' : tanggal_pendek($p['waktu_pesan']) . ' ' ?>pukul <?= jam($p['waktu_pesan']) ?><br>
+                        WhatsApp <?= htmlspecialchars(format_hp($p['hp_penerima'])) ?>
+                        <?php if (!empty($p['catatan'])): ?><br>Catatan: <?= htmlspecialchars($p['catatan']) ?><?php endif; ?>
+                    </span>
+                </div>
+                <button type="button" class="btn-kecil btn-garis" data-kode="<?= htmlspecialchars($p['kode_pesanan']) ?>">Isi kode <?= htmlspecialchars($p['kode_pesanan']) ?></button>
+            </article>
+        <?php endforeach; ?>
+    </div>
+<?php endif; ?>
 
-    <h3 style="margin: 32px 0 16px;">Pesanan Menunggu Ambil</h3>
-
-    <?php if (empty($pesanan_menunggu)): ?>
-        <div class="card" style="text-align: center; padding: 40px;">
-            <p class="text-muted">Tidak ada pesanan yang menunggu verifikasi.</p>
-        </div>
-    <?php else: ?>
-        <div style="display: grid; gap: 16px;">
-            <?php foreach ($pesanan_menunggu as $row): ?>
-                <article class="verify-card">
-                    <div>
-                        <h3 style="margin-bottom: 4px;"><?= htmlspecialchars($row['nama_makanan']) ?></h3>
-                        <p class="text-muted" style="margin-bottom: 4px;">
-                            Penerima: <strong><?= htmlspecialchars($row['nama_penerima']) ?></strong>
-                            (<?= htmlspecialchars($row['hp_penerima']) ?>)
-                        </p>
-                        <p class="text-muted" style="font-size: 13px; margin-bottom: 8px;">
-                            Porsi: <?= $row['jumlah_porsi'] ?> | Waktu pesan: <?= date('d M H:i', strtotime($row['waktu_pesan'])) ?>
-                        </p>
-                        <div style="font-family: 'Anton', sans-serif; font-size: 18px; letter-spacing: 1px; color: var(--orange);">
-                            <?= htmlspecialchars($row['kode_pesanan']) ?>
-                        </div>
-                    </div>
-                    <div style="text-align: right;">
-                        <form method="POST" style="display: inline;" onsubmit="document.getElementById('kode_pesanan').value = '<?= htmlspecialchars($row['kode_pesanan']) ?>'; return false;">
-                            <button type="button" class="btn fill"
-                                    onclick="document.getElementById('kode_pesanan').value='<?= htmlspecialchars($row['kode_pesanan']) ?>'; document.querySelector('button[type=submit]').click();">
-                                Gunakan Kode Ini
-                            </button>
-                        </form>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
-</div>
-
-<?php require_once __DIR__ . '/../includes/footer.php'; ?>
+<?php require_once __DIR__ . '/../includes/footer_dashboard.php'; ?>
